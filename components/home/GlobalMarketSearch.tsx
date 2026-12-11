@@ -50,7 +50,7 @@ export default function GlobalMarketSearch() {
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(value)}`, { signal: controller.signal });
+        const response = await fetch(`/api/search?q=${encodeURIComponent(value)}`, { signal: controller.signal, cache: 'no-store' });
         const payload = await response.json() as { data?: SearchResult[] };
         setResults(Array.isArray(payload.data) ? payload.data : []);
         setOpen(true);

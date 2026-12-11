@@ -34,7 +34,7 @@ export async function getLatestMetalPrice(
     const response = await apiRequest<LatestPriceResponse>(
       `/metals/latest-price${query}`,
       {
-        revalidate: 300, // Cache for 5 minutes (prices update frequently)
+        cache: "no-store",
       }
     );
 
@@ -64,7 +64,7 @@ export async function getMetalLast10Days(
     const response = await apiRequest<any>(
       `/metals/last-10days-data${query}`,
       {
-        revalidate: 3600, // Cache for 1 hour (historical data doesn't change often)
+        cache: "no-store",
       }
     );
 
@@ -102,7 +102,7 @@ export async function getMetalHistoryData(params: {
     const response = await apiRequest<HistoryDataResponse>(
       `/metals/fetch-history-data${query}`,
       {
-        revalidate: 1800, // Cache for 30 minutes
+        cache: "no-store",
       }
     );
 

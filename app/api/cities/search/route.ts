@@ -6,6 +6,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchCities } from "@/features/metals/api";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
@@ -20,7 +22,10 @@ export async function GET(request: NextRequest) {
       only_metals: true,
     });
 
-    return NextResponse.json({ data: { cities } });
+    return NextResponse.json(
+      { data: { cities } },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate" } }
+    );
   } catch (error) {
     console.error("City search API error:", error);
     return NextResponse.json(
