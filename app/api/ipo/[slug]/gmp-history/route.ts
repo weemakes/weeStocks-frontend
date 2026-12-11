@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getIPOGmpHistory } from "@/features/ipo/api";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ slug: string }> }
@@ -14,7 +16,7 @@ export async function GET(
   try {
     const response = await getIPOGmpHistory(slug);
     return NextResponse.json(response, {
-      headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" },
+      headers: { "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate" },
     });
   } catch (error) {
     console.error(`Failed to load GMP history for ${slug}:`, error);

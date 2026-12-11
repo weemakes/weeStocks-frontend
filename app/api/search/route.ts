@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic';
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate' };
+
 const BACKEND_API_URL = (process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 interface SearchResult {
@@ -17,7 +20,7 @@ function record(value: unknown): Record<string, unknown> {
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get('q')?.trim() || '';
-  if (!query) return NextResponse.json({ data: [] satisfies SearchResult[] });
+  if (!query) return NextResponse.json({ data: [] satisfies SearchResult[] }, { headers: NO_STORE_HEADERS });
 
   const encoded = encodeURIComponent(query);
   const [stockResponse, ipoResponse] = await Promise.allSettled([
@@ -57,5 +60,5 @@ export async function GET(request: NextRequest) {
   ];
   results.push(...metals.filter((item) => `${item.title} ${item.subtitle}`.toLowerCase().includes(normalized)));
 
-  return NextResponse.json({ data: results.slice(0, 10) });
+  return NextResponse.json({ data: results.slice(0, 10) }, { headers: NO_STORE_HEADERS });
 }

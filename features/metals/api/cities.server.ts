@@ -26,7 +26,7 @@ function readCities(response: unknown): City[] {
 export async function getPopularCities(): Promise<City[]> {
   try {
     const response = await apiRequest<unknown>("/cities/popular", {
-      revalidate: 3600, // Cache for 1 hour
+      cache: "no-store",
     });
 
     const cities = readCities(response);
@@ -52,7 +52,7 @@ export async function searchCities(
     });
 
     const response = await apiRequest<{ data: { cities: City[] } }>(`/cities${query}`, {
-      revalidate: 300,
+      cache: "no-store",
     });
 
     const cities = response.data?.cities || [];
@@ -74,7 +74,7 @@ export const getCityBySlug = cache(async function getCityBySlug(slug: string): P
     const response = await apiRequest<{ data: { city: City } }>(
       `/cities/${encodeURIComponent(slug)}`,
       {
-        revalidate: 86400, // Cache static city info for 24 hours
+        cache: "no-store",
       }
     );
 

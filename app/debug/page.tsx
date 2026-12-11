@@ -18,7 +18,7 @@ export default function DebugPage() {
   const runTests = async () => {
     setLoading(true);
     try {
-      const response = await fetch("/api/test-backend");
+      const response = await fetch("/api/test-backend", { cache: "no-store" });
       const data = await response.json();
       setTestResults(data);
     } catch (error) {

@@ -68,7 +68,8 @@ export function CitySelector({
       setIsSearching(true);
       try {
         const response = await fetch(
-          `/api/cities/search?query=${encodeURIComponent(searchQuery)}`
+          `/api/cities/search?query=${encodeURIComponent(searchQuery)}`,
+          { cache: "no-store" }
         );
         const result = await response.json();
         setSearchResults(result.data?.cities || []);
