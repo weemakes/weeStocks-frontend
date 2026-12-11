@@ -17,7 +17,7 @@ function MetalSparkline({ href, positive }: { href: string; positive: boolean })
     let active = true;
     const metal = href.replace('/', '');
     const query = new URLSearchParams({ metal, citySlug: 'mumbai', unit: '1g', duration: '1m', ...(metal === 'gold' ? { purity: '24K' } : {}) });
-    void fetch('/api/metals/history?' + query).then(response => {
+    void fetch('/api/metals/history?' + query, { cache: 'no-store' }).then(response => {
       if (!response.ok) throw new Error('Metal history unavailable');
       return response.json();
     }).then(result => {

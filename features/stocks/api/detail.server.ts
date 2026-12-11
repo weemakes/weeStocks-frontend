@@ -7,7 +7,7 @@ const BACKEND = (process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_API_BASE
 export const getServerStockDetail = cache(async (symbol: string, country: string) => {
   const query = new URLSearchParams({ country });
   const response = await fetch(`${BACKEND}/stocks/${encodeURIComponent(symbol)}?${query}`, {
-    next: { revalidate: 60 }, signal: AbortSignal.timeout(15000),
+    cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Stock report temporarily unavailable (${response.status})`);

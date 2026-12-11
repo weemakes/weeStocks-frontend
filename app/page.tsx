@@ -7,6 +7,8 @@ import HomeLanding from '@/components/home/HomeLanding';
 import JsonLd from '@/components/seo/JsonLd';
 import { getFaqSchema, getSoftwareAppSchema } from '@/components/seo/siteSchemas';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: { absolute: 'WeeStox — Stocks, IPO Updates & Metal Prices' },
   description:
@@ -44,11 +46,11 @@ async function getHomeData(): Promise<{
 
   try {
     const [stocksRes, goldRes, silverRes, ipoRes, platinumRes] = await Promise.allSettled([
-      fetch(`${backend}/stocks?country=India&limit=10`, { next: { revalidate: 60 } }).then((r) => r.json()),
-      fetch(`${backend}/metals/latest-price?city_id=1&metal=gold`, { next: { revalidate: 300 } }).then((r) => r.json()),
-      fetch(`${backend}/metals/latest-price?city_id=1&metal=silver`, { next: { revalidate: 300 } }).then((r) => r.json()),
-      fetch(`${backend}/v2/ipos?type=mainboard&limit=25`, { next: { revalidate: 60 } }).then((r) => r.json()),
-      fetch(`${backend}/metals/latest-price?city_id=1&metal=platinum`, { next: { revalidate: 300 } }).then((r) => r.json()),
+      fetch(`${backend}/stocks?country=India&limit=10`, { cache: 'no-store' }).then((r) => r.json()),
+      fetch(`${backend}/metals/latest-price?city_id=1&metal=gold`, { cache: 'no-store' }).then((r) => r.json()),
+      fetch(`${backend}/metals/latest-price?city_id=1&metal=silver`, { cache: 'no-store' }).then((r) => r.json()),
+      fetch(`${backend}/v2/ipos?type=mainboard&limit=25`, { cache: 'no-store' }).then((r) => r.json()),
+      fetch(`${backend}/metals/latest-price?city_id=1&metal=platinum`, { cache: 'no-store' }).then((r) => r.json()),
     ]);
 
     if (stocksRes.status === 'fulfilled') stocks = stocksRes.value?.data || [];

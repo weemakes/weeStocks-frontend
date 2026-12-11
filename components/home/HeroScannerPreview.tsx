@@ -153,7 +153,7 @@ export default function HeroScannerPreview({
     let isMounted = true;
     async function refreshLiveData() {
       try {
-        const res = await fetch('/api/stocks?country=India&limit=6');
+        const res = await fetch('/api/stocks?country=India&limit=6', { cache: 'no-store' });
         if (!res.ok) return;
         const json = await res.json();
         const liveItems = json.data;

@@ -76,7 +76,7 @@ export function HistoryChartSection({
         params.append("purity", purity);
       }
 
-      const response = await fetch(`/api/metals/history?${params.toString()}`);
+      const response = await fetch(`/api/metals/history?${params.toString()}`, { cache: "no-store" });
 
       if (!response.ok) {
         throw new Error("Failed to fetch chart data");

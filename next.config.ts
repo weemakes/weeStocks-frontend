@@ -1,8 +1,35 @@
 import type { NextConfig } from "next";
 
+const NO_STORE_HEADERS = [
+  { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
+  { key: 'Pragma', value: 'no-cache' },
+  { key: 'Expires', value: '0' },
+];
+
+const NO_STORE_ROUTES = [
+  '/',
+  '/stocks',
+  '/stocks/:path*',
+  '/ipo',
+  '/ipo/:path*',
+  '/gold',
+  '/gold/:path*',
+  '/silver',
+  '/silver/:path*',
+  '/platinum',
+  '/platinum/:path*',
+  '/api/((?!ipo/live-stream).*)',
+];
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
+  experimental: {
+    staleTimes: {
+      dynamic: 0,
+      static: 30,
+    },
+  },
   async headers() {
     return [
       {
@@ -14,24 +41,10 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
-      {
-        source: '/stocks/:path*',
-        headers: [
-          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=30, stale-while-revalidate=60' },
-        ],
-      },
-      {
-        source: '/ipo',
-        headers: [
-          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
-        ],
-      },
-      {
-        source: '/ipo/:path*',
-        headers: [
-          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
-        ],
-      },
+      ...NO_STORE_ROUTES.map((source) => ({
+        source,
+        headers: NO_STORE_HEADERS,
+      })),
     ];
   },
   async redirects() {

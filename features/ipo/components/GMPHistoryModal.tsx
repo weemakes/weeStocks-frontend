@@ -109,7 +109,7 @@ export function GMPHistoryModal({ slug, companyName, initialData = null, lotSize
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`/api/ipo/${encodeURIComponent(slug)}/gmp-history`);
+      const response = await fetch(`/api/ipo/${encodeURIComponent(slug)}/gmp-history`, { cache: "no-store" });
       if (!response.ok) throw new Error("Unable to load GMP history");
       const payload = await response.json();
       if (!Array.isArray(payload.data?.history)) throw new Error("GMP history response is invalid");
