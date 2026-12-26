@@ -160,6 +160,7 @@ export function SubscriptionTabsSection({
   }, [subscriptionSummary?.by_demand_cr, subscriptionSummary?.by_shares]);
 
   const hasDemand = sanitizedDemand.length > 0;
+  const maxDemand = Math.max(1, ...sanitizedShares.map(item => item.times));
   const hasApplications = Boolean(subscriptionSummary?.by_applications && subscriptionSummary.by_applications.length > 0);
   const hasDayWise = Boolean(subscriptionSummary?.day_wise && subscriptionSummary.day_wise.length > 0);
   const fundingCosts = fundingInterestCost || subscriptionSummary?.funding_interest_cost;
@@ -172,7 +173,7 @@ export function SubscriptionTabsSection({
     : (overallDisplay || (overallTimes ? `${overallTimes}x` : '–'));
 
   return (
-    <section id="subscription" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
+    <section id="subscription" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
       {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <div className="flex items-center gap-2.5">
@@ -269,7 +270,7 @@ export function SubscriptionTabsSection({
             }`}
           >
             <Coins className="w-3.5 h-3.5" />
-            <span>By Applications (Lottery Odds)</span>
+            <span>By Applications</span>
           </button>
         )}
 
@@ -312,7 +313,7 @@ export function SubscriptionTabsSection({
               <tr>
                 <th className="py-3 px-4 w-1/3 min-w-[180px]">Investor Category</th>
                 <th className="py-3 px-4 text-right min-w-[130px]">Shares Offered</th>
-                <th className="py-3 px-4 text-right min-w-[130px]">Shares Bidded</th>
+                <th className="py-3 px-4 text-right min-w-[130px]">Shares bid</th>
                 <th className="py-3 px-4 text-right min-w-[120px]">Subscription (Times)</th>
                 <th className="py-3 px-4 text-right min-w-[140px] hidden md:table-cell">Demand Gauge</th>
               </tr>
@@ -320,7 +321,7 @@ export function SubscriptionTabsSection({
             <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/60">
               {sanitizedShares.map((item, idx) => {
                 const times = item.times;
-                const gaugeWidth = Math.min(100, Math.max(times > 0 ? 6 : 0, times * 20));
+                const gaugeWidth = Math.max(0, times / maxDemand * 100);
 
                 return (
                   <tr
@@ -452,13 +453,13 @@ export function SubscriptionTabsSection({
                 <th className="py-3 px-4 text-right">Applications Reserved</th>
                 <th className="py-3 px-4 text-right">Applications Applied</th>
                 <th className="py-3 px-4 text-right">Application Demand (Times)</th>
-                <th className="py-3 px-4 text-center">Estimated Allotment Chance</th>
+                <th className="py-3 px-4 text-center">Demand</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/60">
               {subscriptionSummary!.by_applications!.map((item, idx) => {
                 const times = item.times ?? 0;
-                const oddsText = times > 1 ? `1 in ${Math.round(times)} applicants` : '100% (All receive)';
+                const oddsText = times > 0 ? `${times.toFixed(2)}× demand` : "—";
                 return (
                   <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                     <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200 font-semibold">{item.category}</td>
@@ -503,14 +504,15 @@ export function SubscriptionTabsSection({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/60">
-              {subscriptionSummary!.day_wise!.map((item: any, idx: number) => {
-                const isTotal = item.category?.toLowerCase().includes('total');
+              {subscriptionSummary!.day_wise!.map((item, idx) => {
+                const category = String(item.category ?? '—');
+                const isTotal = category.toLowerCase().includes('total');
                 return (
                   <tr
                     key={idx}
                     className={`${isTotal ? 'bg-slate-100/90 dark:bg-slate-950 font-bold text-sky-600 dark:text-sky-400' : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'} transition-colors`}
                   >
-                    <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200 font-semibold">{item.category}</td>
+                    <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200 font-semibold">{category}</td>
                     <td className="py-2.5 px-4 text-center tabular-nums font-bold text-slate-700 dark:text-slate-300">
                       {item.day_1 != null ? `${Number(item.day_1).toFixed(2)}x` : '–'}
                     </td>

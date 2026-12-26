@@ -33,15 +33,17 @@ function TrendBadge({ item, previous }: { item: IPOGmpHistoryItem; previous?: IP
   return <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">Flat</span>;
 }
 
-function HistoryChart({ history }: { history: IPOGmpHistoryItem[] }) {
+export function HistoryChart({ history }: { history: IPOGmpHistoryItem[] }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  if (!history.length) return null;
+  const single = history.length === 1;
   const width = 720;
   const height = 250;
   const paddingX = 44;
   const paddingY = 28;
   const values = history.map((item) => item.gmp_value);
   const minimum = Math.min(...values, 0);
-  const maximum = Math.max(...values, 1);
+  const maximum = Math.max(...values, 0) || (minimum === 0 ? 1 : 0);
   const spread = Math.max(1, maximum - minimum);
   const usableWidth = width - paddingX * 2;
   const usableHeight = height - paddingY * 2;
@@ -51,12 +53,13 @@ function HistoryChart({ history }: { history: IPOGmpHistoryItem[] }) {
     item,
   }));
   const line = points.map((point) => `${point.x},${point.y}`).join(" ");
-  const area = `${paddingX},${height - paddingY} ${line} ${width - paddingX},${height - paddingY}`;
+  const zeroY = paddingY + maximum / spread * usableHeight;
+  const area = `${paddingX},${zeroY} ${line} ${width - paddingX},${zeroY}`;
   const hovered = hoveredIndex == null ? null : points[hoveredIndex];
 
   return (
     <div className="relative overflow-x-auto rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/60">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-64 min-w-[620px] w-full" role="img" aria-label="Daily grey market premium history chart">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label="Daily grey market premium history chart">
         <defs>
           <linearGradient id="gmp-history-fill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
@@ -69,14 +72,19 @@ function HistoryChart({ history }: { history: IPOGmpHistoryItem[] }) {
           return (
             <g key={ratio}>
               <line x1={paddingX} x2={width - paddingX} y1={y} y2={y} stroke="currentColor" className="text-slate-200 dark:text-slate-800" strokeDasharray="4 4" />
-              <text x={paddingX - 8} y={y + 4} textAnchor="end" className="fill-slate-500 text-[10px]">₹{Math.round(value)}</text>
+              <text x={paddingX - 8} y={y + 4} textAnchor="end" className="fill-slate-500 text-[10px]">₹{Number(value.toFixed(2))}</text>
             </g>
           );
         })}
-        <polygon points={area} fill="url(#gmp-history-fill)" />
-        <polyline points={line} fill="none" stroke="#10b981" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        {!single && minimum !== maximum && <polygon points={area} fill="url(#gmp-history-fill)" />}
+        {!single && <polyline points={line} fill="none" stroke="#10b981" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
         {points.map(({ x, y, item }, index) => (
           <g key={item.snapshot_date}>
+            {single && (
+              <text x={x} y={y - 12} textAnchor="middle" className="fill-emerald-700 text-xs font-semibold dark:fill-emerald-300">
+                ₹{item.gmp_value}
+              </text>
+            )}
             {hoveredIndex === index && <line x1={x} x2={x} y1={paddingY} y2={height - paddingY} stroke="#64748b" strokeDasharray="3 3" opacity="0.6" />}
             <circle cx={x} cy={y} r={hoveredIndex === index ? 6 : 4} fill="#10b981" stroke="white" strokeWidth="2" className="cursor-pointer" tabIndex={0} onMouseEnter={() => setHoveredIndex(index)} onMouseLeave={() => setHoveredIndex(null)} onFocus={() => setHoveredIndex(index)} onBlur={() => setHoveredIndex(null)} aria-label={`${formatSnapshotDate(item.snapshot_date)}, GMP ₹${item.gmp_value}`} />
             <rect x={x - Math.max(16, usableWidth / Math.max(history.length, 1) / 2)} y={paddingY} width={Math.max(32, usableWidth / Math.max(history.length, 1))} height={usableHeight} fill="transparent" className="cursor-crosshair" onMouseEnter={() => setHoveredIndex(index)} onMouseLeave={() => setHoveredIndex(null)} />
@@ -157,7 +165,7 @@ export function GMPHistoryModal({ slug, companyName, initialData = null, lotSize
                         ))}
                       </div>
                     </div>
-                    <HistoryChart history={history} />
+                    {history.some(item => Number.isFinite(item.gmp_value)) && <HistoryChart history={history.filter(item => Number.isFinite(item.gmp_value))} />}
                   </section>
 
                   <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/60">
@@ -172,7 +180,7 @@ export function GMPHistoryModal({ slug, companyName, initialData = null, lotSize
                           {[...history].reverse().map((item, index, reversed) => (
                             <tr key={item.snapshot_date}>
                               <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">{formatSnapshotDate(item.snapshot_date)}</td>
-                              <td className="px-4 py-3 text-right font-bold text-emerald-600 dark:text-emerald-400">{item.gmp_value > 0 ? "+" : ""}₹{item.gmp_value}</td>
+                              <td className="px-4 py-3 text-right font-bold text-emerald-600 dark:text-emerald-400">{Number.isFinite(item.gmp_value) ? `${item.gmp_value > 0 ? "+" : ""}₹${item.gmp_value}` : '—'}</td>
                               <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{item.gmp_percentage == null ? "—" : `${item.gmp_percentage.toFixed(2)}%`}</td>
                               <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-700 dark:text-slate-200">{getEstimatedProfit(item.gmp_value, lotSize) == null ? "—" : `${getEstimatedProfit(item.gmp_value, lotSize)! >= 0 ? '+' : ''}₹${getEstimatedProfit(item.gmp_value, lotSize)!.toLocaleString('en-IN')}`}</td>
                               <td className="px-4 py-3 text-center text-slate-600 dark:text-slate-400">{item.subscription_display || "—"}</td>

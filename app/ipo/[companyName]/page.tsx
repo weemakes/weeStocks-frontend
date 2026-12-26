@@ -4,7 +4,6 @@ import { ipoCompanyFaqs } from '@/lib/seo/faqs';
 import { notFound } from 'next/navigation';
 import { IPOApiError } from '@/features/ipo/api';
 import {
-  Calendar,
   AlertTriangle,
   CheckCircle2,
   Clock,
@@ -26,10 +25,12 @@ import {
   PieChart,
   BookOpen,
 } from 'lucide-react';
+import { IpoTimeline } from '@/features/ipo/components/IpoTimeline';
 import { getIPODetail, getIPOGmpHistory } from '@/features/ipo/api';
 import type { Metadata } from 'next';
 import { IPODetailData } from '@/features/ipo/types';
 import {
+  IpoCompanyLogo,
   BrokerConsensusSection,
   SubscriptionTabsSection,
   StrengthsRisksSection,
@@ -59,7 +60,7 @@ export async function generateMetadata({ params }: IPODetailPageProps): Promise<
     const name = data.profile.company_name;
     const gmp = data.gmp?.display || (data.gmp?.value != null ? `₹${data.gmp.value}` : null);
     const gmpPct = data.gmp?.percentage != null ? `${Number(data.gmp.percentage) >= 0 ? '+' : ''}${Number(data.gmp.percentage).toFixed(1)}%` : null;
-    const gmpFormatted = gmp && gmp !== '—' ? `${gmp}${gmpPct ? ` (${gmpPct})` : ''}` : null;
+    const gmpFormatted = gmp && gmp !== '—' ? `${gmp}${gmpPct && !gmp.includes('%') ? ` (${gmpPct})` : ''}` : null;
     const isListed = data.profile.status?.toLowerCase() === 'listed';
     const title = isListed
       ? `${name} IPO Share Price, Listing Gains, GMP History & Financials | WeeStox`
@@ -171,15 +172,13 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
 
   const isSme = profile.type?.toLowerCase().includes('sme');
   const isGmpPositive = (gmp?.value ?? 0) > 0;
-  const lotSize = issue_details?.lot_size || 1;
-  const upperPrice = issue_details?.price_band_upper || issue_details?.price_band_lower || 100;
-  const minRetailAmount = issue_details?.min_investment || lotSize * upperPrice;
-
-  // Chittorgarh standard lot applications
-  let retailMaxLots = Math.max(1, Math.floor(200000 / (lotSize * upperPrice)));
-  if (isSme) retailMaxLots = 1; // SME standard is 1 lot max for retail
+  const lotSize = issue_details?.lot_size ?? 0;
+  const upperPrice = issue_details?.price_band_upper ?? 0;
+  const minimumLots = isSme && (issue_details?.open_date || '9999') >= '2025-07-01' ? 2 : 1;
+  const minRetailAmount = lotSize && upperPrice ? lotSize * upperPrice * minimumLots : null;
+  const retailMaxLots = minRetailAmount ? Math.max(1, Math.floor(200000 / (lotSize * upperPrice))) : 0;
   const sHniMinLots = retailMaxLots + 1;
-  const sHniMaxLots = Math.max(sHniMinLots, Math.floor(1000000 / (lotSize * upperPrice)));
+  const sHniMaxLots = minRetailAmount ? Math.max(sHniMinLots, Math.floor(1000000 / (lotSize * upperPrice))) : 0;
   const bHniMinLots = sHniMaxLots + 1;
 
   // Verified total subscription calculation (prioritizing consolidated live bidding breakdown over stale GMP tracker snapshot)
@@ -201,7 +200,10 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
     price_band_lower: issue_details?.price_band_lower,
     price_band_upper: issue_details?.price_band_upper,
     lot_size: issue_details?.lot_size,
-    min_investment: issue_details?.min_investment,
+    min_investment: minRetailAmount,
+    open_date: issue_details?.open_date,
+    close_date: issue_details?.close_date,
+    allotment_date: issue_details?.allotment_date,
     listing_date: issue_details?.listing_date,
     gmp_value: gmp?.value,
     gmp_percentage: gmp?.percentage,
@@ -247,9 +249,10 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
   };
 
   const navItems: IPONavItem[] = [
-    { id: 'market-data', label: 'GMP History', tone: 'amber', badge: 'Live' },
+    { id: 'timetable', label: 'Schedule' },
     { id: 'subscription', label: 'Live Subscription', tone: 'emerald', badge: verifiedTotalDisplay || undefined },
-    { id: 'issue-details', label: 'Details & Timeline' },
+    { id: 'market-data', label: 'GMP History' },
+    { id: 'issue-details', label: 'Issue details' },
     { id: 'reservation', label: 'Reservation & Anchor' },
     { id: 'lotsize', label: 'Lot Sizes' },
     ...(broker_reviews && broker_reviews.length > 0
@@ -297,22 +300,7 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
         <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 mb-4 shadow-sm dark:shadow-xl">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
-              {profile.logo_url ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={profile.logo_url}
-                  alt={profile.company_name}
-                  width={64}
-                  height={64}
-                  fetchPriority="high"
-                  decoding="async"
-                  className="w-16 h-16 rounded-xl object-contain bg-white p-1 border border-slate-200 dark:border-slate-700 shrink-0"
-                />
-              ) : (
-                <div className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-bold text-2xl text-sky-600 dark:text-sky-400 shrink-0">
-                  {profile.company_name.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <IpoCompanyLogo name={profile.company_name} src={profile.logo_url} size="xl" />
 
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap mb-1.5">
@@ -330,13 +318,19 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
                   >
                     {profile.type || profile.listing_at || 'IPO'}
                   </span>
-                  {/* IPO compliance badge is hidden until screening data is finalized. */}
+                  {halal_screening && (
+                    <a href="#halal" className={`rounded px-2 py-1 text-xs font-semibold capitalize ${halal_screening.status === 'halal' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                      {halal_screening.status.replaceAll('_', ' ')}
+                    </a>
+                  )}
                 </div>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-3xl leading-relaxed">
-                  Listing at: <strong className="text-slate-800 dark:text-slate-200">{profile.listing_at || 'BSE, NSE'}</strong>
+                  {profile.status?.toLowerCase() === 'open' && <strong>Closes {formatDate(issue_details?.close_date)} · </strong>}
+                  {profile.status?.toLowerCase() === 'upcoming' && <strong>Opens {formatDate(issue_details?.open_date)} · </strong>}
+                  {profile.listing_at && <strong>{profile.listing_at}</strong>}
                   {profile.sector && ` • Sector: ${profile.sector}`}
-                  {profile.registered_address && ` • ${profile.registered_address}`}
+
                 </p>
               </div>
             </div>
@@ -414,18 +408,18 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
         <GMPDisclaimer className="mb-5" />
 
         {/* 2. Top Highlights Strip (Chittorgarh Metrics) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-4">
           <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-left shadow-xs">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">Live GMP Today</span>
             <div
               className={`text-xl font-bold tabular-nums ${isGmpPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'
                 }`}
             >
-              {gmp?.display || `₹${gmp?.value ?? 0}`}
+              {gmp?.display || (gmp?.value != null ? `₹${gmp.value}` : "—")}
             </div>
             <div className="text-[10px] text-slate-500 mt-1 flex items-center gap-1">
               <span>Rating:</span>
-              <span className="text-amber-500 font-bold">{gmp?.rating ?? 1}/5</span>
+              <span className="text-amber-500 font-bold">{gmp?.rating ?? 0}/5</span>
             </div>
           </div>
 
@@ -435,35 +429,35 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
               {estimates?.est_listing_display || (estimates?.est_listing ? `₹${estimates.est_listing}` : '–')}
             </div>
             <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-              Est. Gain: {gmp?.percentage ? `+${gmp.percentage.toFixed(1)}%` : '–'}
+              Est. Gain: {gmp?.percentage != null ? `${gmp.percentage > 0 ? "+" : ""}${gmp.percentage.toFixed(1)}%` : '–'}
             </div>
           </div>
 
           <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-left shadow-xs">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">Est. Profit / Lot</span>
-            <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">Est. gain / lot</span>
+            <div className={`text-xl font-bold tabular-nums ${isGmpPositive ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300"}`}>
               {estimates?.est_profit_display || (estimates?.est_profit_per_lot != null ? `₹${estimates.est_profit_per_lot.toLocaleString('en-IN')}` : gmp?.value != null && issue_details?.lot_size ? `${gmp.value >= 0 ? '+' : ''}₹${(gmp.value * issue_details.lot_size).toLocaleString('en-IN')}` : '–')}
             </div>
-            <div className="text-[10px] text-slate-500 mt-1">Per Retail Application</div>
+            <div className="text-[10px] text-slate-500 mt-1">Based on GMP</div>
           </div>
 
           <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-left shadow-xs">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">Price Band</span>
             <div className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-              {issue_details?.price_band_display || (issue_details?.price_band_upper ? `₹${issue_details.price_band_upper}` : '–')}
+              {issue_details?.price_band_display || (issue_details?.price_band_upper ? `₹${issue_details.price_band_lower ? issue_details.price_band_lower + '–' : ''}${issue_details.price_band_upper}` : '–')}
             </div>
             <div className="text-[10px] text-slate-500 mt-1">
-              Face Value: ₹{issue_details?.face_value ?? 1}
+              Face Value: {issue_details?.face_value != null ? `₹${issue_details.face_value}` : "—"}
             </div>
           </div>
 
           <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-left shadow-xs">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">Min. Retail Inv.</span>
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">Minimum investment</span>
             <div className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-              ₹{minRetailAmount.toLocaleString('en-IN')}
+              {minRetailAmount ? `₹${minRetailAmount.toLocaleString("en-IN")}` : "—"}
             </div>
             <div className="text-[10px] text-slate-500 mt-1">
-              Lot: {lotSize} Shares
+              {lotSize ? `${minimumLots} lot${minimumLots > 1 ? "s" : ""} · ${lotSize} shares/lot` : "—"}
             </div>
           </div>
 
@@ -479,9 +473,11 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
         </div>
 
         <div className="space-y-6">
-          <GMPHistorySection slug={profile.slug} companyName={profile.company_name} rating={gmp?.rating ?? 1} data={historyResponse?.data ?? null} lotSize={issue_details?.lot_size} />
+          <section id="timetable" className="scroll-mt-32 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="mb-4 font-bold">IPO schedule</h2>
+            <IpoTimeline status={profile.status} declared={is_allotment_out} dates={[issue_details?.open_date, issue_details?.close_date, issue_details?.allotment_date || allotment_declared_at, issue_details?.refund_date, issue_details?.credit_date, issue_details?.listing_date]} />
+          </section>
 
-          {/* FULL WIDTH: Live Subscription Status & Demand Breakdown (Placed immediately below GMP History) */}
           <SubscriptionTabsSection
             companyName={profile.company_name}
             slug={profile.slug}
@@ -493,12 +489,68 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
             fundingInterestCost={funding_interest_cost}
           />
           {/* ========================================================================= */}
-          {/* ROW 1: TWO TABLES SIDE-BY-SIDE (Chittorgarh Style)                        */}
-          {/* Left: IPO Details | Right: IPO Timeline (Timetable)                       */}
-          {/* ========================================================================= */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* Left: IPO Details Table */}
-            <section id="issue-details" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
+          <div className="grid gap-5 lg:grid-cols-5">
+            <div className={halal_screening ? "min-w-0 lg:col-span-3" : "min-w-0 lg:col-span-5"}>
+              <GMPHistorySection slug={profile.slug} companyName={profile.company_name} rating={gmp?.rating ?? 0} data={historyResponse?.data ?? null} lotSize={issue_details?.lot_size} />
+            </div>
+          {halal_screening && (
+            <section id="halal" className="lg:col-span-2 min-w-0 scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                    Shariah Compliance Screening (AAOIFI Standard 21)
+                  </h2>
+                </div>
+                <span className="text-xs font-semibold capitalize">{halal_screening.status.replaceAll('_', ' ')}</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3 mb-4">
+                <div className="bg-slate-50 dark:bg-slate-950/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Business Activity</span>
+                  <span
+                    className={`text-sm font-bold flex items-center gap-1 ${halal_screening.business_activity === 'pass'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                  >
+                    {halal_screening.business_activity === 'pass' ? <Check className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                    {halal_screening.business_activity === 'pass' ? 'Permissible Business' : 'Requires Review'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">Impermissible Revenue &le; 5%</span>
+                </div>
+
+                <div className="bg-slate-50 dark:bg-slate-950/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Debt-to-Assets Ratio</span>
+                  <span
+                    className={`text-sm font-bold tabular-nums ${(halal_screening.debt_to_assets_pct ?? 0) <= 33 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                      }`}
+                  >
+                    {halal_screening.debt_to_assets_pct != null ? `${halal_screening.debt_to_assets_pct.toFixed(2)}%` : 'N/A'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">Threshold &le; 33% of Assets</span>
+                </div>
+
+                <div className="bg-slate-50 dark:bg-slate-950/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Purification Guidance</span>
+                  <span className="text-sm font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                    {halal_screening.purification_pct != null ? `${halal_screening.purification_pct.toFixed(2)}%` : '—'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">Donate interest dividend fraction</span>
+                </div>
+              </div>
+
+              {halal_screening.notes && (
+                <div className="bg-slate-50 dark:bg-slate-950/50 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <strong className="text-slate-800 dark:text-slate-300">Auditor Notes:</strong> {halal_screening.notes}
+                </div>
+              )}
+            </section>
+          )}
+
+
+          </div>
+            <section id="issue-details" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-3">
                   <Layers className="w-5 h-5 text-sky-600 dark:text-sky-400" />
@@ -523,19 +575,19 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
                       <tr className="bg-slate-50/60 dark:bg-slate-950/40">
                         <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Face Value</td>
                         <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200">
-                          ₹{issue_details?.face_value ?? 1} per share
+                          {issue_details?.face_value != null ? `₹${issue_details.face_value} per share` : "—"}
                         </td>
                       </tr>
                       <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                         <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Price Band</td>
                         <td className="py-2.5 px-3.5 text-slate-900 dark:text-slate-200 font-bold">
-                          {issue_details?.price_band_display || `₹${issue_details?.price_band_lower} - ₹${issue_details?.price_band_upper}`}
+                          {issue_details?.price_band_display || "—"}
                         </td>
                       </tr>
                       <tr className="bg-slate-50/60 dark:bg-slate-950/40">
                         <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Lot Size</td>
                         <td className="py-2.5 px-3.5 text-slate-900 dark:text-slate-200 font-bold">
-                          {lotSize} Shares
+                          {lotSize || "—"} shares
                         </td>
                       </tr>
                       <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
@@ -546,14 +598,14 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
                               ? `₹${(issue_details.total_issue_amount_cr / 100000).toFixed(2)} Cr`
                               : `₹${issue_details.total_issue_amount_cr.toFixed(2)} Cr`
                             : '–'}
-                          <span className="text-slate-400 dark:text-slate-400 font-normal ml-1 text-[11px]">(₹1,255.57 Cr)</span>
+
                         </td>
                       </tr>
                       <tr className="bg-slate-50/60 dark:bg-slate-950/40">
                         <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Fresh Issue</td>
                         <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200 font-medium">
                           {issue_details?.fresh_issue_shares
-                            ? `${(issue_details.fresh_issue_shares / 100000).toFixed(2)}L shares (₹${issue_details.fresh_issue_amount_cr || 150} Cr)`
+                            ? `${(issue_details.fresh_issue_shares / 100000).toFixed(2)}L shares${issue_details.fresh_issue_amount_cr ? ` (₹${issue_details.fresh_issue_amount_cr} Cr)` : ""}`
                             : issue_details?.fresh_issue_amount_cr ? `₹${issue_details.fresh_issue_amount_cr} Cr` : '–'}
                         </td>
                       </tr>
@@ -561,14 +613,14 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
                         <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Offer for Sale (OFS)</td>
                         <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200 font-medium">
                           {issue_details?.ofs_amount_cr
-                            ? `₹${issue_details.ofs_amount_cr} Cr (approx 2.74 Cr shares)`
-                            : 'Nil'}
+                            ? `₹${issue_details.ofs_amount_cr} Cr`
+                            : '—'}
                         </td>
                       </tr>
                       <tr className="bg-slate-50/60 dark:bg-slate-950/40">
                         <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Issue Type</td>
                         <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200 font-medium">
-                          {isSme ? 'SME Issue' : 'Book Built Issue IPO'}
+                          {profile.type || '—'}
                         </td>
                       </tr>
                     </tbody>
@@ -576,80 +628,14 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
                 </div>
               </div>
             </section>
-
-            {/* Right: IPO Timetable Table */}
-            <section id="timetable" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <Calendar className="w-5 h-5 text-sky-600 dark:text-sky-400" />
-                  <h2 className="text-base md:text-lg font-bold text-slate-900 dark:text-slate-100">{profile.company_name} IPO Timetable</h2>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden divide-y divide-slate-200 dark:divide-slate-800">
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
-                      <tr className="bg-slate-50/60 dark:bg-slate-950/40">
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400 w-1/2">IPO Open Date</td>
-                        <td className="py-2.5 px-3.5 text-slate-900 dark:text-slate-200 font-bold tabular-nums">
-                          {formatDate(issue_details?.open_date)}
-                        </td>
-                      </tr>
-                      <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">IPO Close Date</td>
-                        <td className="py-2.5 px-3.5 text-slate-900 dark:text-slate-200 font-bold tabular-nums">
-                          {formatDate(issue_details?.close_date)}
-                        </td>
-                      </tr>
-                      <tr className="bg-slate-50/60 dark:bg-slate-950/40">
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Basis of Allotment</td>
-                        <td className="py-2.5 px-3.5 text-slate-900 dark:text-slate-200 font-bold tabular-nums">
-                          {formatDate(issue_details?.allotment_date)}
-                        </td>
-                      </tr>
-                      <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Initiation of Refunds</td>
-                        <td className="py-2.5 px-3.5 text-slate-900 dark:text-slate-200 font-bold tabular-nums">
-                          {formatDate(issue_details?.refund_date)}
-                        </td>
-                      </tr>
-                      <tr className="bg-slate-50/60 dark:bg-slate-950/40">
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Credit of Shares to Demat</td>
-                        <td className="py-2.5 px-3.5 text-slate-900 dark:text-slate-200 font-bold tabular-nums">
-                          {formatDate(issue_details?.credit_date)}
-                        </td>
-                      </tr>
-                      <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Listing Date</td>
-                        <td className="py-2.5 px-3.5 text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">
-                          {formatDate(issue_details?.listing_date)}
-                        </td>
-                      </tr>
-                      <tr className="bg-slate-50/60 dark:bg-slate-950/40">
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Cut-off time for UPI Mandate</td>
-                        <td className="py-2.5 px-3.5 text-slate-700 dark:text-slate-300 font-medium">
-                          5 PM on {formatDate(issue_details?.close_date)}
-                        </td>
-                      </tr>
-                      <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-500 dark:text-slate-400">Employee Discount</td>
-                        <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200 font-medium">
-                          ₹20.00/share (Up to 52,083 shares)
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </section>
-          </div>
 
           {/* ========================================================================= */}
-          {/* ROW 2: TWO TABLES SIDE-BY-SIDE (Chittorgarh Style)                        */}
+
           {/* Left: IPO Reservation Quota | Right: Anchor Investors Details             */}
           {/* ========================================================================= */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Left: Reservation Table */}
-            <section id="reservation" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
+            <section id="reservation" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-3">
                   <PieChart className="w-5 h-5 text-sky-600 dark:text-sky-400" />
@@ -692,54 +678,7 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
                           );
                         })
                       ) : (
-                        <>
-                          <tr className="hover:bg-slate-100/60 dark:hover:bg-slate-800/30">
-                            <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200 font-medium">
-                              QIB Shares Offered
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Includes Anchor Portion</span>
-                            </td>
-                            <td className="py-2.5 px-3.5 text-center text-slate-700 dark:text-slate-300 font-semibold tabular-nums">
-                              &le; 50.00%
-                            </td>
-                            <td className="py-2.5 px-3.5 text-right text-slate-900 dark:text-slate-100 font-bold tabular-nums">
-                              {anchor_investor?.shares_offered ? (Math.round(anchor_investor.shares_offered / 0.6)).toLocaleString('en-IN') : '–'}
-                            </td>
-                          </tr>
-                          <tr className="bg-slate-50/60 dark:bg-slate-950/40 hover:bg-slate-100/60 dark:hover:bg-slate-800/30">
-                            <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200 font-medium">
-                              − Anchor Portion
-                            </td>
-                            <td className="py-2.5 px-3.5 text-center text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
-                              Up to 60% of QIB
-                            </td>
-                            <td className="py-2.5 px-3.5 text-right text-amber-600 dark:text-amber-300 font-bold tabular-nums">
-                              {anchor_investor?.shares_offered ? anchor_investor.shares_offered.toLocaleString('en-IN') : '–'}
-                            </td>
-                          </tr>
-                          <tr className="hover:bg-slate-100/60 dark:hover:bg-slate-800/30">
-                            <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200 font-medium">
-                              NII (HNI) Shares Offered
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 block">sNII (1/3) + bNII (2/3)</span>
-                            </td>
-                            <td className="py-2.5 px-3.5 text-center text-slate-700 dark:text-slate-300 font-semibold tabular-nums">
-                              &ge; 15.00%
-                            </td>
-                            <td className="py-2.5 px-3.5 text-right text-slate-900 dark:text-slate-100 font-bold tabular-nums">
-                              {anchor_investor?.shares_offered ? (Math.round(anchor_investor.shares_offered * 0.5)).toLocaleString('en-IN') : '–'}
-                            </td>
-                          </tr>
-                          <tr className="bg-slate-50/60 dark:bg-slate-950/40 hover:bg-slate-100/60 dark:hover:bg-slate-800/30">
-                            <td className="py-2.5 px-3.5 text-slate-800 dark:text-slate-200 font-medium">
-                              Retail Shares Offered
-                            </td>
-                            <td className="py-2.5 px-3.5 text-center text-slate-700 dark:text-slate-300 font-semibold tabular-nums">
-                              &ge; 35.00%
-                            </td>
-                            <td className="py-2.5 px-3.5 text-right text-slate-900 dark:text-slate-100 font-bold tabular-nums">
-                              {anchor_investor?.shares_offered ? (Math.round(anchor_investor.shares_offered * 1.17)).toLocaleString('en-IN') : '–'}
-                            </td>
-                          </tr>
-                        </>
+                        <tr><td colSpan={3} className="p-4">Reservation figures unavailable</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -748,7 +687,7 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
             </section>
 
             {/* Right: Anchor Investors Details */}
-            <section id="anchor" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
+            <section id="anchor" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
@@ -820,12 +759,12 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
           </div>
 
           {/* ========================================================================= */}
-          {/* ROW 3: TWO TABLES SIDE-BY-SIDE (Chittorgarh Style)                        */}
+
           {/* Left: IPO Lot Size & Limits | Right: Promoter Holding & Details           */}
           {/* ========================================================================= */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Left: Lot Size Table */}
-            <section id="lotsize" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
+            <section id="lotsize" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-3">
                   <Coins className="w-5 h-5 text-sky-600 dark:text-sky-400" />
@@ -910,7 +849,7 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
             </section>
 
             {/* Right: Promoter Holding Table */}
-            <section id="promoter" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
+            <section id="promoter" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-3">
                   <Users className="w-5 h-5 text-sky-600 dark:text-sky-400" />
@@ -966,7 +905,7 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
           {/* FULL WIDTH: Company Financial Information (Restated Consolidated in ₹ Cr) */}
           {/* ========================================================================= */}
           {financials && financials.length > 0 && (
-            <section id="financials" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
+            <section id="financials" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
               <div className="flex items-center gap-2 mb-4">
                 <BarChart3 className="w-5 h-5 text-sky-600 dark:text-sky-400" />
                 <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -1023,7 +962,7 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
           {/* FULL WIDTH: Key Valuation & Performance Indicators (KPIs)                 */}
           {/* ========================================================================= */}
           {kpi && (
-            <section id="kpi" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
+            <section id="kpi" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
               <div className="flex items-center gap-2 mb-4">
                 <Scale className="w-5 h-5 text-sky-600 dark:text-sky-400" />
                 <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{profile.company_name} Key Valuation &amp; Financial KPIs</h2>
@@ -1082,7 +1021,7 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
           {/* ========================================================================= */}
           {/* FULL WIDTH: About Company & Business Summary                              */}
           {/* ========================================================================= */}
-          <section id="about" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
+          <section id="about" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
             <div className="flex items-center gap-2 mb-3">
               <Building2 className="w-5 h-5 text-sky-600 dark:text-sky-400" />
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">About {profile.company_name} Limited</h2>
@@ -1104,65 +1043,10 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
           {/* ========================================================================= */}
           {/* FULL WIDTH: Shariah Compliance Screening (AAOIFI Standard 21)             */}
           {/* ========================================================================= */}
-          {halal_screening && (
-            <section id="halal" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Shariah Compliance Screening (AAOIFI Standard 21)
-                  </h2>
-                </div>
-                {/* IPO compliance badge is hidden until screening data is finalized. */}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-                <div className="bg-slate-50 dark:bg-slate-950/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Business Activity</span>
-                  <span
-                    className={`text-sm font-bold flex items-center gap-1 ${halal_screening.business_activity === 'pass'
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-amber-600 dark:text-amber-400'
-                      }`}
-                  >
-                    {halal_screening.business_activity === 'pass' ? <Check className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
-                    {halal_screening.business_activity === 'pass' ? 'Permissible Business' : 'Requires Review'}
-                  </span>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">Impermissible Revenue &le; 5%</span>
-                </div>
-
-                <div className="bg-slate-50 dark:bg-slate-950/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Debt-to-Assets Ratio</span>
-                  <span
-                    className={`text-sm font-bold tabular-nums ${(halal_screening.debt_to_assets_pct ?? 0) <= 33 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                      }`}
-                  >
-                    {halal_screening.debt_to_assets_pct != null ? `${halal_screening.debt_to_assets_pct.toFixed(2)}%` : 'N/A'}
-                  </span>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">Threshold &le; 33% of Assets</span>
-                </div>
-
-                <div className="bg-slate-50 dark:bg-slate-950/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Purification Guidance</span>
-                  <span className="text-sm font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                    {halal_screening.purification_pct != null ? `${halal_screening.purification_pct.toFixed(2)}%` : 'Standard 0.5%'}
-                  </span>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">Donate interest dividend fraction</span>
-                </div>
-              </div>
-
-              {halal_screening.notes && (
-                <div className="bg-slate-50 dark:bg-slate-950/50 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  <strong className="text-slate-800 dark:text-slate-300">Auditor Notes:</strong> {halal_screening.notes}
-                </div>
-              )}
-            </section>
-          )}
-
           {/* ========================================================================= */}
           {/* FULL WIDTH: ALL Official Documents & Filings Repository                   */}
           {/* ========================================================================= */}
-          <section id="documents" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
+          <section id="documents" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
             <div className="flex items-center gap-2 mb-4">
               <BookOpen className="w-5 h-5 text-sky-600 dark:text-sky-400" />
               <div>
@@ -1294,12 +1178,12 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
                     </td>
                     <td className="py-2.5 px-4 text-right">
                       <a
-                        href={registrar?.website || 'https://ipostatus.kfintech.com/'}
+                        href={registrar?.website || '#contact'}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs transition-colors"
                       >
-                        <ExternalLink className="w-3 h-3" /> Check Allotment
+                        <ExternalLink className="w-3 h-3" /> {registrar?.website ? 'Check allotment' : 'Registrar details'}
                       </a>
                     </td>
                   </tr>
@@ -1338,7 +1222,7 @@ export default async function IPODetailPage({ params }: IPODetailPageProps) {
           {/* ========================================================================= */}
           {/* FULL WIDTH: Registrar, Lead Managers & Contact Details                    */}
           {/* ========================================================================= */}
-          <section id="contact" className="scroll-mt-28 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
+          <section id="contact" className="scroll-mt-32 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6 shadow-sm dark:shadow-lg">
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">{profile.company_name} IPO Registrar &amp; Lead Managers</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               {/* Registrar Card */}

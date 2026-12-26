@@ -19,6 +19,7 @@ export interface IPOV2ListItem {
   open_close: string; // e.g. "10 Sep → 15 Sep"
   open_date: string;
   close_date: string;
+  allotment_date?: string | null;
   ipo_size_cr: number | null;
   ipo_size_display: string | null;
   issue_price: number | null;
@@ -80,6 +81,7 @@ export interface IPOV2ListResponse {
     total: number;
     total_pages: number;
     summary: IPOV2Summary;
+    filter_counts?: IPOFilterCountsMatrix;
     ipos: IPOV2ListItem[];
   };
 }
