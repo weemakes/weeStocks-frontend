@@ -1,5 +1,6 @@
 'use client';
 
+import { formatSafePrice, getCurrencySymbol } from '@/features/stocks/utils/mappers';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -173,10 +174,7 @@ export default function HeroScannerPreview({
             : 15;
 
           const changePct = Number(s.change_percentage || 0);
-          const priceStr = '₹' + Number(s.latest_price || 0).toLocaleString('en-IN', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          });
+          const priceStr = formatSafePrice(s.latest_price || 0, getCurrencySymbol(s.currency || s.country));
 
           return {
             ticker: s.symbol,

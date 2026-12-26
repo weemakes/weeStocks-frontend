@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getStockChart } from '../api';
 import type { StockItem } from '../types';
-import { formatMarketCap, formatSafePrice, formatSafeVolume } from '../utils/mappers';
+import { getCurrencySymbol, formatMarketCap, formatSafePrice, formatSafeVolume } from '../utils/mappers';
 import CompanyLogo from './CompanyLogo';
 import styles from './StocksBrowser.module.css';
 
@@ -73,6 +73,7 @@ function MiniTrend({ stock, period }: { stock: StockItem; period: ChartPeriod })
 }
 
 export default function StockGlance({ stock, period }: { stock: StockItem; period: ChartPeriod }) {
+  const currency = stock.currencySymbol || getCurrencySymbol(stock.currency || stock.country);
   const href = `/stocks/${encodeURIComponent(stock.symbol)}?country=${encodeURIComponent(stock.country || 'India')}`;
   const low = stock.fundamentals.week52Low, high = stock.fundamentals.week52High;
   const validRange = Number.isFinite(low) && Number.isFinite(high) && low > 0 && high > low && stock.price > 0;
@@ -80,9 +81,9 @@ export default function StockGlance({ stock, period }: { stock: StockItem; perio
   const status = stock.complianceStatus === 'compliant' ? 'AAOIFI Pass' : stock.complianceStatus === 'non_compliant' ? 'Non-compliant' : 'Review';
   return <article className={styles.stock}>
     <Link href={href} className={styles.company}><CompanyLogo src={stock.logo_url} symbol={stock.symbol} name={stock.name} size="sm" /><span><strong>{stock.name}</strong><small>{stock.symbol} · {stock.exchange}</small></span></Link>
-    <Link href={href} className={styles.glance}><span><b>{formatSafePrice(stock.price, stock.currencySymbol, 2)}</b><small className={stock.changePercent >= 0 ? styles.positive : styles.negative}>{stock.changePercent >= 0 ? '↗ +' : '↘ '}{stock.changePercent.toFixed(2)}%</small></span><MiniTrend stock={stock} period={period} /></Link>
-    <div className={styles.range}><div><span>52-week range</span><span>{validRange ? `${Math.round(position)}%` : 'Unavailable'}</span></div>{validRange ? <><div className={styles.track} role="img" aria-label={`${Math.round(position)}% between the 52-week low and high`}><span style={{ width: `${position}%` }} /><i style={{ left: `${position}%` }} /></div><div><span>{formatSafePrice(low, stock.currencySymbol, 0)}</span><span>{formatSafePrice(high, stock.currencySymbol, 0)}</span></div></> : <div className={styles.emptyTrack} />}</div>
-    <div className={styles.metrics}><span>Mkt cap <b>{formatMarketCap(stock.rawMarketCap, stock.country)}</b></span><span>P/E <b>{stock.fundamentals.peRatio ? stock.fundamentals.peRatio.toFixed(1) : '—'}</b></span><span>Volume <b>{formatSafeVolume(stock.volume)}</b></span></div>
+    <Link href={href} className={styles.glance}><span><b>{formatSafePrice(stock.price, currency, 2)}</b><small className={stock.changePercent >= 0 ? styles.positive : styles.negative}>{stock.changePercent >= 0 ? '↗ +' : '↘ '}{stock.changePercent.toFixed(2)}%</small></span><MiniTrend stock={stock} period={period} /></Link>
+    <div className={styles.range}><div><span>52-week range</span><span>{validRange ? `${Math.round(position)}%` : 'Unavailable'}</span></div>{validRange ? <><div className={styles.track} role="img" aria-label={`${Math.round(position)}% between the 52-week low and high`}><span style={{ width: `${position}%` }} /><i style={{ left: `${position}%` }} /></div><div><span>{formatSafePrice(low, currency, 0)}</span><span>{formatSafePrice(high, currency, 0)}</span></div></> : <div className={styles.emptyTrack} />}</div>
+    <div className={styles.metrics}><span>Mkt cap <b>{formatMarketCap(stock.rawMarketCap, stock.currency || stock.country)}</b></span><span>P/E <b>{stock.fundamentals.peRatio ? stock.fundamentals.peRatio.toFixed(1) : '—'}</b></span><span>Volume <b>{formatSafeVolume(stock.volume)}</b></span></div>
     <div className={styles.screening}><span className={stock.complianceStatus === 'compliant' ? styles.pass : stock.complianceStatus === 'non_compliant' ? styles.fail : styles.review}>{stock.complianceStatus === 'compliant' ? '✓ ' : stock.complianceStatus === 'non_compliant' ? '× ' : ''}{status}</span><Link href={href}>Research →</Link></div>
   </article>;
 }

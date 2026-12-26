@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { formatSafePrice, getCurrencySymbol } from '@/features/stocks/utils/mappers';
 import type { Metadata } from 'next';
 import type { ScreenerStock, HeroIpoAlert } from '@/components/home/HeroScannerPreview';
 import type { MarketPulseData } from '@/components/home/MarketPulse';
@@ -67,13 +68,14 @@ async function getHomeData(): Promise<{
   const featuredStock = {
     symbol: halalStock?.symbol || 'TCS',
     name: halalStock?.company_name || 'Tata Consultancy Services',
-    price: '₹' + Number(halalStock?.latest_price || 2251).toLocaleString('en-IN', { minimumFractionDigits: 2 }),
+    price: formatSafePrice(halalStock?.latest_price || 2251, getCurrencySymbol(halalStock?.currency || halalStock?.country)),
     change: (Number(halalStock?.change_percentage || 0) >= 0 ? '+' : '') + Number(halalStock?.change_percentage || 2.28).toFixed(2) + '%',
     changePct: Number(halalStock?.change_percentage || 2.28),
     debtRatio: halalStock?.shariah_compliance?.debt_to_market_cap != null
       ? (halalStock.shariah_compliance.debt_to_market_cap * 100).toFixed(2) + '%'
       : '1.39% • Net Cash',
     status: halalStock?.shariah_compliance?.status || 'HALAL',
+    currency: halalStock?.currency,
     country: halalStock?.country || 'India',
     logoUrl: halalStock?.logo_url || null,
   };
@@ -149,10 +151,7 @@ async function getHomeData(): Promise<{
         : 15;
 
       const changePct = Number(s.change_percentage || 0);
-      const priceStr = '₹' + Number(s.latest_price || 0).toLocaleString('en-IN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
+      const priceStr = formatSafePrice(s.latest_price || 0, getCurrencySymbol(s.currency || s.country));
 
       return {
         ticker: s.symbol,
@@ -173,6 +172,7 @@ async function getHomeData(): Promise<{
         cashMax: '≤ 33%',
         cashPct: isHalal ? 15 : 43,
         purification: isHalal ? '0.00% (Pure)' : 'Non-Permissible',
+        currency: s.currency,
         country: s.country || 'India',
       };
     });
@@ -196,12 +196,13 @@ async function getHomeData(): Promise<{
       symbol: s.symbol,
       name: s.company_name,
       sector: s.sector || 'Equities',
-      price: '₹' + Number(s.latest_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }),
+      price: formatSafePrice(s.latest_price || 0, getCurrencySymbol(s.currency || s.country)),
       change: (changeVal >= 0 ? '+' : '') + changeVal.toFixed(2) + '%',
       changePct: changeVal,
       debtRatio: debtVal,
       status: 'AAOIFI Standard 21 Pass',
       purification: '0.00% (Pure)',
+      currency: s.currency,
       country: s.country || 'India',
       logoUrl: s.logo_url || null,
       aaoifiScore: s.shariah_compliance?.score != null ? Number(s.shariah_compliance.score) : null,

@@ -11,6 +11,7 @@ export interface MarketPulseData {
     changePct: number;
     debtRatio: string;
     status: string;
+    currency?: string;
     country: string;
     logoUrl?: string | null;
     aaoifiScore?: number | null;
@@ -25,6 +26,7 @@ export interface MarketPulseData {
     debtRatio: string;
     status: string;
     purification?: string;
+    currency?: string;
     country?: string;
     logoUrl?: string | null;
     aaoifiScore?: number | null;

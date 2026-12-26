@@ -14,7 +14,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { StockItem } from '../types';
-import { formatMarketCap } from '../utils/mappers';
+import { getCurrencySymbol, formatMarketCap } from '../utils/mappers';
 import CompanyLogo from './CompanyLogo';
 
 interface StockCardViewProps {
@@ -87,7 +87,7 @@ export default function StockCardView({ stocks, onSelectStock }: StockCardViewPr
       {stocks.map((stock) => {
         const isPositive = stock.changePercent >= 0;
         const rank = stock.trader_indicators?.rank_in_country;
-        const currencySym = stock.currencySymbol || '₹';
+        const currencySym = stock.currencySymbol || getCurrencySymbol(stock.currency || stock.country);
         const range52w = stock.trader_indicators?.range_52w_position;
 
         let posPct = range52w !== undefined && range52w !== null ? range52w : null;
@@ -215,7 +215,7 @@ export default function StockCardView({ stocks, onSelectStock }: StockCardViewPr
               <div>
                 <span className="block text-[10px] text-slate-400 uppercase font-medium">Market Cap</span>
                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                  {formatMarketCap(stock.rawMarketCap || stock.marketCapCr * 10000000, stock.country)}
+                  {formatMarketCap(stock.rawMarketCap || stock.marketCapCr * 10000000, stock.currency || stock.country)}
                 </span>
               </div>
               <div className="text-right flex items-center gap-1 font-semibold text-sky-600 dark:text-sky-400 group-hover:translate-x-0.5 transition-transform">

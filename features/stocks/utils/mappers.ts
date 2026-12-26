@@ -2,7 +2,8 @@ import { StockItem, StockListItem, ComplianceStatus } from '../types';
 
 export function getCurrencySymbol(countryOrCurrency?: string): string {
   if (!countryOrCurrency) return '₹';
-  const val = countryOrCurrency.toLowerCase();
+  const val = countryOrCurrency.trim().toLowerCase();
+  if (val.includes('united state') || val.includes('usa') || val.includes('america') || val === 'us' || val === 'usd' || val === '$') return '$';
   if (val.includes('saudi') || val === 'sar') return '﷼';
   if (val.includes('emirates') || val.includes('uae') || val === 'aed') return 'د.إ';
   if (val.includes('japan') || val === 'jpy') return '¥';
@@ -11,7 +12,8 @@ export function getCurrencySymbol(countryOrCurrency?: string): string {
 
 export function formatCurrencyAmount(amount: number | undefined | null, currencySymbol: string = '₹'): string {
   if (amount === undefined || amount === null || isNaN(amount)) return '–';
-  return `${currencySymbol}${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  const locale = currencySymbol === '₹' ? 'en-IN' : 'en-US';
+  return `${currencySymbol}${amount.toLocaleString(locale, { maximumFractionDigits: 2 })}`;
 }
 
 export function formatSafeNumber(val: unknown, decimals = 2, fallback = '—'): string {
@@ -53,7 +55,7 @@ export function formatMarketCap(mcap: number | string | undefined | null, countr
   const sym = getCurrencySymbol(country);
 
   // For Indian markets, use Crores (1 Cr = 10,000,000)
-  if (!country || country.toLowerCase() === 'india') {
+  if (sym === '₹') {
     if (num >= 10000000) {
       const cr = num / 10000000;
       return `${sym}${cr >= 1000 ? (cr / 1000).toFixed(2) + 'k Cr' : cr.toFixed(1) + ' Cr'}`;
@@ -61,7 +63,7 @@ export function formatMarketCap(mcap: number | string | undefined | null, countr
     return `${sym}${(num / 100000).toFixed(1)} Lakh`;
   }
 
-  // For International markets (Saudi, UAE, Japan), use Millions / Billions / Trillions
+  // For International markets, use Millions / Billions / Trillions
   if (num >= 1000000000000) {
     return `${sym}${(num / 1000000000000).toFixed(2)}T`;
   }
@@ -108,7 +110,7 @@ export function mapBackendStockToStockItem(item: StockListItem, countryCode?: st
   }
 
   const effectiveCountry = item.country || countryCode;
-  const currencySym = getCurrencySymbol(effectiveCountry || item.currency);
+  const currencySym = getCurrencySymbol(item.currency || effectiveCountry);
   const rawItem = item as unknown as Record<string, unknown>;
   let latestPrice = Number(item.latest_price || rawItem.price || rawItem.current_price || rawItem.close || 0);
   if (!latestPrice && item.metrics?.pe_ratio && item.metrics?.eps) {
