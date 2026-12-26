@@ -43,8 +43,8 @@ export async function apiRequest<T>(
   const fetchOptions: RequestInit = {
     method: options.method || "GET",
     headers,
-    cache: options.cache,
-    next: options.revalidate ? { revalidate: options.revalidate } : undefined,
+    cache: options.cache ?? (options.revalidate === undefined ? "no-store" : undefined),
+    next: options.revalidate !== undefined ? { revalidate: options.revalidate } : undefined,
   };
 
   if (options.body) {

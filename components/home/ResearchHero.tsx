@@ -1,5 +1,6 @@
 'use client';
 
+import { formatSafePrice, getCurrencySymbol } from '@/features/stocks/utils/mappers';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -17,7 +18,7 @@ function MetalSparkline({ href, positive }: { href: string; positive: boolean })
     let active = true;
     const metal = href.replace('/', '');
     const query = new URLSearchParams({ metal, citySlug: 'mumbai', unit: '1g', duration: '1m', ...(metal === 'gold' ? { purity: '24K' } : {}) });
-    void fetch('/api/metals/history?' + query).then(response => {
+    void fetch('/api/metals/history?' + query, { cache: 'no-store' }).then(response => {
       if (!response.ok) throw new Error('Metal history unavailable');
       return response.json();
     }).then(result => {
@@ -107,6 +108,7 @@ export default function ResearchHero({ data }: { data: MarketPulseData }) {
     }, 0);
     return () => { alive = false; clearTimeout(timer); };
   }, [stock.symbol, stock.country]);
+  const currency = getCurrencySymbol(stock.currency || stock.country);
   const pass = ['HALAL', 'PASS', 'COMPLIANT'].includes(stock.status.toUpperCase()) || /standard 21 pass/i.test(stock.status);
   const score = stock.aaoifiScore != null && Number.isFinite(stock.aaoifiScore) ? Math.max(0, Math.min(100, stock.aaoifiScore)) : null;
   const meter = score ?? (pass ? 100 : 0);
@@ -153,7 +155,7 @@ export default function ResearchHero({ data }: { data: MarketPulseData }) {
       <div className={styles.dashboard}>
         <div className={styles.top}>
           <article className={styles.stock}><header><h2>Stock audit</h2><Dots length={stocks.length} index={stockIndex} select={setStockIndex} label="Featured stock" /></header><Link className={styles.identity} href={href}><CompanyLogo src={stock.logoUrl} symbol={stock.symbol} name={stock.name} size="sm" /><span><strong>{stock.name}</strong><small>{stock.symbol} · {stock.country || 'India'}</small></span></Link><div className={styles.mobileCompliance}>{score != null ? `✓ AAOIFI Shariah Pass (${Math.round(score)}%)` : pass ? '✓ AAOIFI Shariah Pass' : 'Shariah screening · Review'}</div><div className={styles.quote}><b>{stock.price}</b><span className={stock.changePct >= 0 ? styles.positive : styles.negative}>{stock.change}</span></div>
-            <div className={styles.chart} key={stock.symbol}>{points.length > 1 ? <div style={{ height: '100%', clipPath: `inset(0 ${(1 - chartEntrance) * 100}% 0 0)` }}><ResponsiveContainer width="100%" height="100%"><AreaChart data={points} margin={{ top: 7, right: 5, bottom: 0, left: 0 }}><defs><linearGradient id="hero-stock-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--primary-accent)" stopOpacity={0.28} /><stop offset="1" stopColor="var(--primary-accent)" stopOpacity={0} /></linearGradient></defs><CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 4" /><XAxis dataKey="date" axisLine={false} tickLine={false} minTickGap={25} tick={{ fill: 'var(--text-muted)', fontSize: 10 }} tickFormatter={date => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} /><YAxis hide domain={['auto', 'auto']} /><Tooltip contentStyle={{ background: 'var(--bg-surface)', border: '1px solid var(--border-active)', borderRadius: 8, fontSize: 12 }} itemStyle={{ color: 'var(--text-primary)' }} labelStyle={{ color: 'var(--text-secondary)' }} formatter={value => [`₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, 'Price']} labelFormatter={date => new Date(String(date)).toLocaleDateString('en-IN')} /><Area type="monotone" dataKey="price" stroke="var(--primary-accent)" fill="url(#hero-stock-fill)" strokeWidth={2.3} isAnimationActive={false} animationDuration={1100} /></AreaChart></ResponsiveContainer></div> : <span className={styles.chartEmpty}>{points.length ? 'Chart unavailable' : 'Loading price history…'}</span>}</div>
+            <div className={styles.chart} key={stock.symbol}>{points.length > 1 ? <div style={{ height: '100%', clipPath: `inset(0 ${(1 - chartEntrance) * 100}% 0 0)` }}><ResponsiveContainer width="100%" height="100%"><AreaChart data={points} margin={{ top: 7, right: 5, bottom: 0, left: 0 }}><defs><linearGradient id="hero-stock-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--primary-accent)" stopOpacity={0.28} /><stop offset="1" stopColor="var(--primary-accent)" stopOpacity={0} /></linearGradient></defs><CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 4" /><XAxis dataKey="date" axisLine={false} tickLine={false} minTickGap={25} tick={{ fill: 'var(--text-muted)', fontSize: 10 }} tickFormatter={date => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} /><YAxis hide domain={['auto', 'auto']} /><Tooltip contentStyle={{ background: 'var(--bg-surface)', border: '1px solid var(--border-active)', borderRadius: 8, fontSize: 12 }} itemStyle={{ color: 'var(--text-primary)' }} labelStyle={{ color: 'var(--text-secondary)' }} formatter={value => [formatSafePrice(value, currency), 'Price']} labelFormatter={date => new Date(String(date)).toLocaleDateString('en-IN')} /><Area type="monotone" dataKey="price" stroke="var(--primary-accent)" fill="url(#hero-stock-fill)" strokeWidth={2.3} isAnimationActive={false} animationDuration={1100} /></AreaChart></ResponsiveContainer></div> : <span className={styles.chartEmpty}>{points.length ? 'Chart unavailable' : 'Loading price history…'}</span>}</div>
           </article>
           <div className={styles.auditColumn}><article className={styles.audit}><h2>Compliance audit</h2><div className={styles.gauge} key={`${stock.symbol}:${visible}`}><svg viewBox="0 0 120 110" role="img" aria-label={score != null ? `AAOIFI score ${score}%` : pass ? 'AAOIFI screening passed' : 'AAOIFI screening under review'}><path className={styles.gaugeTrack} d="M22 90 A49 49 0 1 1 98 90" pathLength="100" /><path className={styles.gaugeValue} d="M22 90 A49 49 0 1 1 98 90" pathLength="100" strokeDasharray={`${meter * entrance} 100`} /></svg><div><strong>{score != null ? `${Math.round(score * entrance)}%` : pass ? 'Pass' : 'Review'}</strong><span>AAOIFI<br />Shariah screening</span></div></div><Link href={href}>View full audit ↗</Link></article><div className={styles.debt}>Debt / market cap <b>{stock.debtRatio}</b></div></div>
         </div>

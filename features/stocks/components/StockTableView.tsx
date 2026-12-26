@@ -13,7 +13,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { StockItem } from '../types';
-import { formatMarketCap } from '../utils/mappers';
+import { getCurrencySymbol, formatMarketCap } from '../utils/mappers';
 import CompanyLogo from './CompanyLogo';
 
 interface StockTableViewProps {
@@ -215,7 +215,7 @@ export default function StockTableView({
               const rank = stock.trader_indicators?.rank_in_country;
               const tier = stock.trader_indicators?.market_tier;
               const range52w = stock.trader_indicators?.range_52w_position;
-              const currencySym = stock.currencySymbol || '₹';
+              const currencySym = stock.currencySymbol || getCurrencySymbol(stock.currency || stock.country);
 
               // Calculate range position if missing
               let posPct = range52w !== undefined && range52w !== null ? range52w : null;
@@ -305,7 +305,7 @@ export default function StockTableView({
                   {/* Market Cap */}
                   <td className="hidden sm:table-cell px-3.5 py-2.5 text-right font-mono tabular-nums">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">
-                      {formatMarketCap(stock.rawMarketCap || stock.marketCapCr * 10000000, stock.country)}
+                      {formatMarketCap(stock.rawMarketCap || stock.marketCapCr * 10000000, stock.currency || stock.country)}
                     </div>
                     <div className="text-[10px] text-slate-400">
                       {stock.marketCapCategory}

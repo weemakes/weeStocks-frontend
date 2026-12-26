@@ -8,7 +8,7 @@ import StocksScreener from '@/features/stocks/components/StocksScreener';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://weestox.com';
 
-export const revalidate = 300;
+export const dynamic = 'force-dynamic';
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 

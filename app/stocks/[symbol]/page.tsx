@@ -24,7 +24,7 @@ async function readReport({ params, searchParams }: Props) {
   return detail;
 }
 
-export const revalidate = 300;
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const detail = await readReport(props);

@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic';
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate' };
 const BACKEND_API_URL = process.env.BACKEND_API_URL || 'http://localhost:3000';
 
 export async function GET(request: NextRequest) {
@@ -18,7 +21,7 @@ export async function GET(request: NextRequest) {
 
       if (response.ok) {
         const data = await response.json();
-        return NextResponse.json(data);
+        return NextResponse.json(data, { headers: NO_STORE_HEADERS });
       }
 
       // Fallback to /company/stocks if primary returned 404
@@ -34,7 +37,7 @@ export async function GET(request: NextRequest) {
 
         if (fallbackRes.ok) {
           const fallbackData = await fallbackRes.json();
-          return NextResponse.json(fallbackData);
+          return NextResponse.json(fallbackData, { headers: NO_STORE_HEADERS });
         }
       }
 

@@ -7,6 +7,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMetalHistoryData } from "@/features/metals/api";
 import type { Metal, MetalPurity, MetalUnit, ChartDuration } from "@/features/metals/types";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
@@ -39,7 +41,9 @@ export async function GET(request: NextRequest) {
       duration,
     });
 
-    return NextResponse.json(historyData);
+    return NextResponse.json(historyData, {
+      headers: { "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate" },
+    });
   } catch (error) {
     console.error("Metal history API error:", error);
     return NextResponse.json(

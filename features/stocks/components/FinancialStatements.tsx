@@ -113,7 +113,6 @@ const hasDataFor = (dataset: Row[], cols: Column[], isQuarterly = false) => {
 export default function FinancialStatements({
   annual,
   quarterly,
-  country,
   currency,
   statementScope,
   availableScopes,
@@ -121,7 +120,6 @@ export default function FinancialStatements({
 }: {
   annual: Row[];
   quarterly: Row[];
-  country: string;
   currency: string;
   statementScope?: 'CONSOLIDATED' | 'STANDALONE';
   availableScopes?: ('CONSOLIDATED' | 'STANDALONE')[];
@@ -358,7 +356,7 @@ export default function FinancialStatements({
           No reported data available for this statement period.
         </div>
       ) : view === 'chart' ? (
-        <FinancialChart data={chartData} series={chartSeries} country={country} />
+        <FinancialChart data={chartData} series={chartSeries} currency={currency} />
       ) : (
         /* ScanX Matrix Table View: Metrics as Rows, Fiscal Periods across Columns */
         <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
@@ -407,7 +405,6 @@ export default function FinancialStatements({
                         key={p.label}
                         value={p.data[col.key] as number | undefined}
                         column={col}
-                        country={country}
                         currency={currency}
                         isTtm={p.label === 'TTM'}
                       />
@@ -478,11 +475,11 @@ function getChartSeries(statement: Statement, visibleColumns: Column[]) {
 function FinancialChart({
   data,
   series,
-  country,
+  currency,
 }: {
   data: Array<Row & { period: string }>;
   series: Column[];
-  country: string;
+  currency: string;
 }) {
   const isPercent = (item: Column) => item.kind === 'pct' || item.kind === 'change';
   const isLine = (item: Column) => isPercent(item) || item.key === 'net_cash_flow';
@@ -513,7 +510,7 @@ function FinancialChart({
           />
           <YAxis
             yAxisId="value"
-            tickFormatter={(value) => formatMarketCap(value, country)}
+            tickFormatter={(value) => formatMarketCap(value, currency)}
             tick={{ fontSize: 10, fill: '#94a3b8' }}
             axisLine={false}
             tickLine={false}
@@ -543,7 +540,7 @@ function FinancialChart({
               if (item?.kind === 'pct' || item?.kind === 'change') {
                 return [formatSafePct(Number(value), item.kind === 'change'), name];
               }
-              return [formatMarketCap(Number(value), country), name];
+              return [formatMarketCap(Number(value), currency), name];
             }}
           />
           <Legend wrapperStyle={{ fontSize: 11, paddingTop: 6 }} />
@@ -583,13 +580,11 @@ function FinancialChart({
 function FinancialCell({
   value,
   column,
-  country,
   currency,
   isTtm,
 }: {
   value?: number;
   column: Column;
-  country: string;
   currency: string;
   isTtm?: boolean;
 }) {
@@ -602,7 +597,7 @@ function FinancialCell({
   let content = '—';
   if (value != null && !Number.isNaN(Number(value))) {
     if (isMoney) {
-      content = formatMarketCap(value, country);
+      content = formatMarketCap(value, currency);
     } else if (isPrice) {
       content = formatSafePrice(value, currency);
     } else if (isPct) {

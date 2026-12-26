@@ -117,6 +117,7 @@ export async function syncLiveSubscriptions(): Promise<{ status: number; message
   const url = `${API_BASE_URL}/v2/ipos/sync-live-subscriptions`;
   const response = await fetch(url, {
     method: 'POST',
+    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
       'User-Agent': 'WeeStox/1.0',
@@ -137,6 +138,7 @@ export async function enrichIPODetail(idOrSlug: string | number): Promise<{ stat
   const url = `${API_BASE_URL}/v2/ipos/${encodeURIComponent(idOrSlug)}/enrich-premium`;
   const response = await fetch(url, {
     method: 'POST',
+    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
       'User-Agent': 'WeeStox/1.0',
@@ -150,12 +152,6 @@ export async function enrichIPODetail(idOrSlug: string | number): Promise<{ stat
 }
 
 /**
- * In-memory short-term cache for IPO filter counts matrix to prevent redundant backend calls
- */
-const countsMatrixCache = new Map<string, { matrix: IPOFilterCountsMatrix; timestamp: number }>();
-const CACHE_TTL_MS = 10 * 1000;
-
-/**
  * Fetch and construct the cross-filter counts matrix.
  * Allows status tabs (All, Open, Upcoming, Closed, Listed) to update dynamically when Mainboard/SME is selected,
  * and allows category tabs (All, Mainboard, SME) to reflect current status or feature selections.
@@ -165,12 +161,6 @@ export async function getIPOCountsMatrix(
   options: { halal?: string } = {}
 ): Promise<IPOFilterCountsMatrix> {
   const isHalal = options.halal === 'true';
-  const cacheKey = isHalal ? 'halal' : 'all';
-  const cached = countsMatrixCache.get(cacheKey);
-
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    return cached.matrix;
-  }
 
   try {
     if (isHalal) {
@@ -235,7 +225,6 @@ export async function getIPOCountsMatrix(
         },
       };
 
-      countsMatrixCache.set(cacheKey, { matrix, timestamp: Date.now() });
       return matrix;
     }
 
@@ -301,7 +290,6 @@ export async function getIPOCountsMatrix(
       },
     };
 
-    countsMatrixCache.set(cacheKey, { matrix, timestamp: Date.now() });
     return matrix;
   } catch (err) {
     console.error('Failed to generate IPO filter counts matrix:', err);
