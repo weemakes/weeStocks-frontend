@@ -6,7 +6,7 @@
 import type { MetalLast10Days, MetalPurity, Metal } from "../types";
 import { METAL_CONFIG } from "../types";
 import { formatPrice } from "../utils";
-import { Calendar, ArrowUp, ArrowDown } from "lucide-react";
+import { ArrowUp, ArrowDown } from "lucide-react";
 
 interface Last10DaysTableProps {
   data: MetalLast10Days;
@@ -72,8 +72,84 @@ export function Last10DaysTable({ data }: Last10DaysTableProps) {
     }
   }
 
+  // Compute 10-day summary stats (High, Low, Average, Net Change)
+  const summaryValues = data.data
+    .map((day: any) => {
+      const cell = hasGoldPurity ? day["24K"] || day["22K"] : day["1g"];
+      const val = typeof cell === "object" && cell !== null ? cell.price : cell;
+      return typeof val === "number" && Number.isFinite(val) && val > 0 ? val : null;
+    })
+    .filter((v): v is number => v !== null);
+
+  const summaryHigh = summaryValues.length ? Math.max(...summaryValues) : undefined;
+  const summaryLow = summaryValues.length ? Math.min(...summaryValues) : undefined;
+  const summaryAvg = summaryValues.length
+    ? summaryValues.reduce((sum, v) => sum + v, 0) / summaryValues.length
+    : undefined;
+  const summaryNetChange =
+    summaryValues.length >= 2
+      ? summaryValues[0] - summaryValues[summaryValues.length - 1]
+      : undefined;
+  const summaryNetPct =
+    summaryNetChange !== undefined && summaryValues[summaryValues.length - 1] > 0
+      ? (summaryNetChange / summaryValues[summaryValues.length - 1]) * 100
+      : undefined;
+  const summaryLabel = hasGoldPurity ? "24K (1g)" : "1g Spot";
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      {summaryValues.length >= 2 && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-panel/40 border border-line/70 rounded-xl p-3">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+              10-Day High ({summaryLabel})
+            </span>
+            <div className="text-sm sm:text-base font-black text-ink tabular-nums mt-0.5">
+              {formatPrice(summaryHigh)}
+            </div>
+          </div>
+          <div className="bg-panel/40 border border-line/70 rounded-xl p-3">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+              10-Day Low ({summaryLabel})
+            </span>
+            <div className="text-sm sm:text-base font-black text-ink tabular-nums mt-0.5">
+              {formatPrice(summaryLow)}
+            </div>
+          </div>
+          <div className="bg-panel/40 border border-line/70 rounded-xl p-3">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+              10-Day Average ({summaryLabel})
+            </span>
+            <div className="text-sm sm:text-base font-black text-ink tabular-nums mt-0.5">
+              {formatPrice(summaryAvg)}
+            </div>
+          </div>
+          <div className="bg-panel/40 border border-line/70 rounded-xl p-3">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+              Net 10-Day Change
+            </span>
+            <div
+              className={`text-sm sm:text-base font-black tabular-nums mt-0.5 flex items-center gap-1 ${
+                (summaryNetChange || 0) > 0
+                  ? "text-positive"
+                  : (summaryNetChange || 0) < 0
+                  ? "text-negative"
+                  : "text-body"
+              }`}
+            >
+              {(summaryNetChange || 0) > 0 ? "+" : (summaryNetChange || 0) < 0 ? "-" : ""}
+              {formatPrice(Math.abs(summaryNetChange || 0))}
+              {summaryNetPct !== undefined && (
+                <span className="text-[11px] font-bold opacity-85">
+                  ({summaryNetPct > 0 ? "+" : ""}
+                  {summaryNetPct.toFixed(2)}%)
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between text-xs text-muted px-1">
         <span>Historical daily spot benchmarks in {data.cityName || "city"}</span>
         <span className="font-semibold uppercase tracking-wider text-[11px] bg-panel px-2 py-0.5 rounded border border-line">
@@ -96,12 +172,28 @@ export function Last10DaysTable({ data }: Last10DaysTableProps) {
           </thead>
           <tbody className="divide-y divide-line/70">
             {data.data.map((day: any, idx: number) => {
-              // Extract primary change info from 24K or first available column
+              // Compute real rupee difference from previous calendar row (API sends -1/0/1 sign in change)
+              const getNumeric = (row: any) => {
+                if (!row) return undefined;
+                const cell = hasGoldPurity ? row["24K"] || row["22K"] : row["1g"];
+                const val = typeof cell === "object" && cell !== null ? cell.price : cell;
+                return typeof val === "number" && Number.isFinite(val) && val > 0 ? val : undefined;
+              };
+              const currentVal = getNumeric(day);
+              const prevVal = idx < data.data.length - 1 ? getNumeric(data.data[idx + 1]) : undefined;
+              const computedChange =
+                currentVal !== undefined && prevVal !== undefined ? currentVal - prevVal : undefined;
+
               const mainPurityData = day["24K"] || day["22K"] || day["1g"];
-              const change = mainPurityData?.change;
-              const dir = mainPurityData?.changeDirection;
-              const isUp = dir === "up";
-              const isDown = dir === "down";
+              const rawChange = mainPurityData?.change;
+              const change =
+                computedChange !== undefined
+                  ? computedChange
+                  : typeof rawChange === "number" && Math.abs(rawChange) > 1
+                  ? rawChange
+                  : undefined;
+              const isUp = change !== undefined && change > 0;
+              const isDown = change !== undefined && change < 0;
 
               return (
                 <tr

@@ -4,9 +4,19 @@ import { generateSlug } from '../utils/city';
 import { normalizedChange, normalizedPrice } from '../utils/prices';
 import { CityComparisonTable } from './CityComparisonTable';
 
-export async function CityRatesSection({ cities, metal, citySlug }: { cities: City[]; metal: Metal; citySlug: string }) {
-  // Benchmark the top 6 regional hub cities for fast, responsive rendering
-  const comparisonCities = cities.slice(0, 6);
+export async function CityRatesSection({
+  cities,
+  metal,
+  citySlug,
+  limit = 6,
+}: {
+  cities: City[];
+  metal: Metal;
+  citySlug: string;
+  limit?: number;
+}) {
+  // Benchmark top regional hub cities for fast, responsive rendering
+  const comparisonCities = cities.slice(0, limit);
   
   const results = await Promise.allSettled(
     comparisonCities.map(async (city) => {

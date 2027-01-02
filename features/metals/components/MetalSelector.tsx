@@ -37,15 +37,15 @@ export function MetalSelector({ currentMetal, citySlug }: MetalSelectorProps) {
   };
 
   return (
-    <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950/80 p-1">
+    <div className="inline-flex w-full sm:w-auto rounded-full border border-line/80 bg-white/90 dark:bg-slate-900/90 p-1 shadow-xs backdrop-blur-sm">
       {metals.map((metal) => {
         const isActive = metal === currentMetal;
         const config = METAL_CONFIG[metal];
 
         const activeStyles = {
-          gold: "bg-gradient-to-b from-[#FFEBA3] via-[#E8B931] to-[#C88D11] text-[#2D1A00] border border-[#FFEEA8]/90 shadow-[0_3px_14px_rgba(232,185,49,0.4)] dark:from-[#FFF0B3] dark:via-[#F5C748] dark:to-[#C98B12] dark:text-[#251500] font-black",
-          silver: "bg-white dark:bg-slate-200 text-slate-950 shadow-md dark:shadow-lg shadow-slate-300/20 font-extrabold",
-          platinum: "bg-sky-500 text-white dark:bg-sky-400 dark:text-slate-950 shadow-lg shadow-sky-400/20 font-extrabold",
+          gold: "bg-gradient-to-b from-[#FEF6DF] to-[#F9E7B6] text-[#7A5200] border border-[#E6C56B] dark:from-amber-500/25 dark:to-amber-500/15 dark:text-[#FCD34D] dark:border-amber-400/50 shadow-xs font-bold",
+          silver: "bg-slate-100 text-slate-900 border border-slate-300 dark:bg-slate-700/70 dark:text-white dark:border-slate-500 shadow-xs font-bold",
+          platinum: "bg-sky-50 text-sky-900 border border-sky-300 dark:bg-sky-500/20 dark:text-sky-200 dark:border-sky-400/50 shadow-xs font-bold",
         }[metal];
 
         return (
@@ -53,11 +53,11 @@ export function MetalSelector({ currentMetal, citySlug }: MetalSelectorProps) {
             key={metal}
             href={getMetalPath(metal)}
             className={`
-              flex items-center gap-1.5 px-4 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all
+              flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 sm:px-5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-sm font-semibold transition-all border
               ${
                 isActive
                   ? activeStyles
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-slate-900"
+                  : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
               }
             `}
           >

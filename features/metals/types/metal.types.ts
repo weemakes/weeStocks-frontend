@@ -32,7 +32,7 @@ export const METAL_CONFIG: Record<Metal, MetalConfig> = {
     historyUnits: ["1g", "8g", "10g", "100g"],
     historyEnabled: true,
     defaultPurity: "24K",
-    defaultUnit: "1g",
+    defaultUnit: "10g",
     defaultDuration: "1w",
   },
   silver: {

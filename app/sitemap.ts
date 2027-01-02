@@ -16,6 +16,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/ipo?status=closed',
     '/ipo?category=sme',
     '/ipo?category=mainboard',
+    '/gold',
+    '/silver',
+    '/platinum',
     '/zakat',
     '/about',
   ].map((path) => ({ url: `${SITE_URL}${path}` }));

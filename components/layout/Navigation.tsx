@@ -20,23 +20,22 @@ import {
   Home,
 } from 'lucide-react';
 import ThemeToggle from '../theme/ThemeToggle';
+import type { TickerItem } from '@/lib/market/liveTicker';
 
-const MARKET_TICKER = [
-  { name: 'NIFTY 50', value: '24,980.40', change: '+0.35%', up: true },
-  { name: 'SENSEX', value: '81,720.10', change: '+0.28%', up: true },
-  { name: 'NIFTY SHARIAH 25', value: '4,850.15', change: '+0.42%', up: true },
-  { name: 'GOLD 24K (10g)', value: '₹75,420', change: '+0.38%', up: true },
-  { name: 'SILVER (1kg)', value: '₹88,400', change: '-0.12%', up: false },
-  { name: 'ACTIVE IPOS', value: '8 Open', change: '+38% GMP', up: true },
-  { name: 'TCS', value: '₹4,124.50', change: '+1.18%', up: true },
-  { name: 'INFY', value: '₹1,892.40', change: '+1.22%', up: true },
-  { name: 'USD/INR', value: '₹83.92', change: '-0.04%', up: false },
+const FALLBACK_QUICK_LINKS: TickerItem[] = [
+  { name: 'GOLD', value: 'Live Rates & Calculator', href: '/gold' },
+  { name: 'SILVER', value: 'Live 1g, 10g & 1kg', href: '/silver' },
+  { name: 'PLATINUM', value: 'Live Spot Rates', href: '/platinum' },
+  { name: 'STOCKS', value: 'Shariah Screener', href: '/stocks' },
+  { name: 'IPOS', value: 'Live GMP & Updates', href: '/ipo' },
+  { name: 'ZAKAT', value: 'Nisab Calculator', href: '/zakat' },
 ];
 
-export default function Navigation() {
+export default function Navigation({ tickerItems = [] }: { tickerItems?: TickerItem[] }) {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const displayTicker = tickerItems.length > 0 ? tickerItems : FALLBACK_QUICK_LINKS;
 
   const isActive = (path: string) => {
     if (path === '/' && pathname === '/') return true;
@@ -58,18 +57,24 @@ export default function Navigation() {
 
           <div className="overflow-hidden whitespace-nowrap flex-1 ml-2.5 sm:ml-3 relative">
             <div className="flex items-center gap-6 animate-ticker">
-              {[...MARKET_TICKER, ...MARKET_TICKER].map((item, idx) => (
-                <div key={`${item.name}-${idx}`} className="inline-flex items-center gap-1.5 shrink-0">
+              {[...displayTicker, ...displayTicker].map((item, idx) => (
+                <Link
+                  key={`${item.name}-${idx}`}
+                  href={item.href}
+                  className="inline-flex items-center gap-1.5 shrink-0 hover:opacity-80 transition-opacity"
+                >
                   <span className="font-semibold text-slate-700 dark:text-slate-300">{item.name}</span>
                   <span className="font-medium text-slate-900 dark:text-slate-100 tabular-nums">{item.value}</span>
-                  <span
-                    className={`inline-flex items-center text-[10px] font-bold tabular-nums ${item.up ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                      }`}
-                  >
-                    {item.up ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
-                    {item.change}
-                  </span>
-                </div>
+                  {item.change ? (
+                    <span
+                      className={`inline-flex items-center text-[10px] font-bold tabular-nums ${item.up ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                    >
+                      {item.up ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
+                      {item.change}
+                    </span>
+                  ) : null}
+                </Link>
               ))}
             </div>
           </div>
@@ -166,7 +171,7 @@ export default function Navigation() {
 
                     {/* Gold Price Today */}
                     <Link
-                      href="/gold/delhi"
+                      href="/gold"
                       onClick={() => setActiveDropdown(null)}
                       className="group flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-amber-500/10 dark:hover:bg-amber-500/15 transition-all cursor-pointer"
                     >
@@ -180,7 +185,7 @@ export default function Navigation() {
 
                     {/* Silver Price Today */}
                     <Link
-                      href="/silver/delhi"
+                      href="/silver"
                       onClick={() => setActiveDropdown(null)}
                       className="group flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-all cursor-pointer"
                     >
@@ -194,7 +199,7 @@ export default function Navigation() {
 
                     {/* Platinum Price Today */}
                     <Link
-                      href="/platinum/delhi"
+                      href="/platinum"
                       onClick={() => setActiveDropdown(null)}
                       className="group flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-cyan-500/10 dark:hover:bg-cyan-500/15 transition-all cursor-pointer"
                     >
@@ -348,7 +353,7 @@ export default function Navigation() {
                 </span>
               </div>
               <Link
-                href="/gold/delhi"
+                href="/gold"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
                   isActive('/gold')
@@ -362,7 +367,7 @@ export default function Navigation() {
                 <span>Gold Price Today</span>
               </Link>
               <Link
-                href="/silver/delhi"
+                href="/silver"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
                   isActive('/silver')
@@ -376,7 +381,7 @@ export default function Navigation() {
                 <span>Silver Price Today</span>
               </Link>
               <Link
-                href="/platinum/delhi"
+                href="/platinum"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
                   isActive('/platinum')

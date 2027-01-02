@@ -8,6 +8,7 @@ import Footer from "@/components/layout/Footer";
 import JsonLd from "@/components/seo/JsonLd";
 import ResearchEvents from "@/components/seo/ResearchEvents";
 import { getOrganizationSchema, getWebSiteSchema } from "@/components/seo/siteSchemas";
+import { getLiveTickerItems } from "@/lib/market/liveTicker";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -87,11 +88,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const tickerItems = await getLiveTickerItems();
+
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`${inter.variable} h-full scroll-smooth`}>
       <head>
@@ -118,7 +121,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-canvas text-body antialiased selection:bg-sky-500/20 selection:text-accent">
         <JsonLd data={[getOrganizationSchema(), getWebSiteSchema()]} />
         <ResearchEvents />
-        <Navigation />
+        <Navigation tickerItems={tickerItems} />
         <main id="main-content" className="flex-1 pt-[98px] sm:pt-[106px]">
           {children}
         </main>

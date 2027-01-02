@@ -14,6 +14,8 @@ export * from "./HistoryControls";
 export * from "./HistoryChartSection";
 export * from "./GoldCalculator";
 export * from "./SmartMetalCalculator";
+export * from "./MetalHeroSection";
 export * from "./CityComparisonTable";
+export * from "./AllCitiesDirectory";
 export * from "./MetalInvestorGuide";
 export * from "./MetalHistorySections";

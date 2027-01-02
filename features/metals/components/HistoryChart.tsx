@@ -235,11 +235,11 @@ export function HistoryChart({ data, loading = false, metal, duration }: History
   }
 
   return (
-    <div className="h-80 w-full pt-2">
+    <div className="h-[135px] sm:h-[220px] lg:h-full lg:min-h-[160px] w-full pt-0.5">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={validData}
-          margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
+          margin={{ top: 8, right: 14, left: -6, bottom: 2 }}
         >
           <defs>
             <linearGradient id={`colorValue-${metal || 'default'}`} x1="0" y1="0" x2="0" y2="1">
@@ -253,19 +253,19 @@ export function HistoryChart({ data, loading = false, metal, duration }: History
             dataKey="date"
             ticks={smartTicks.length > 0 ? smartTicks : undefined}
             tickFormatter={formatXAxis}
-            interval={0}
-            minTickGap={15}
-            tick={{ fontSize: 11, fill: axisTextFill }}
+            interval="preserveStartEnd"
+            minTickGap={28}
+            tick={{ fontSize: 10, fill: axisTextFill }}
             tickLine={{ stroke: axisLineStroke }}
             axisLine={{ stroke: axisLineStroke }}
           />
           <YAxis
             domain={[minValue, maxValue]}
             tickFormatter={(value) => `₹${Math.round(value).toLocaleString("en-IN")}`}
-            tick={{ fontSize: 11, fill: axisTextFill }}
+            tick={{ fontSize: 10, fill: axisTextFill }}
             tickLine={{ stroke: axisLineStroke }}
             axisLine={{ stroke: axisLineStroke }}
-            width={75}
+            width={56}
           />
           <Tooltip content={<CustomTooltip metal={metal} />} />
           <Area

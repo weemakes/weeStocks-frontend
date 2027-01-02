@@ -14,12 +14,14 @@ interface CitySelectorProps {
   currentCity: City;
   popularCities: City[];
   metal: Metal;
+  compact?: boolean;
 }
 
 export function CitySelector({
   currentCity,
   popularCities,
   metal,
+  compact = false,
 }: CitySelectorProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
@@ -98,10 +100,16 @@ export function CitySelector({
         aria-expanded={isOpen}
         aria-controls="metal-city-options"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3.5 py-2 border border-slate-200 dark:border-slate-700/80 rounded-xl bg-white dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 transition-colors shadow-sm"
+        className={
+          compact
+            ? "flex items-center gap-1 px-2.5 py-1 border border-line/80 rounded-full bg-white/95 dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-medium text-slate-800 dark:text-slate-100 transition-colors shadow-xs"
+            : "flex w-full sm:w-auto items-center justify-between sm:justify-start gap-2 px-3.5 py-1.5 sm:py-2 border border-line/80 rounded-full bg-white/95 dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 transition-colors shadow-xs backdrop-blur-sm"
+        }
       >
-        <MapPin className="h-4 w-4 text-sky-500 dark:text-sky-400 shrink-0" />
-        <span>{currentCity.name}</span>
+        <span className="flex items-center gap-2">
+          <MapPin className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+          <span>{currentCity.name}</span>
+        </span>
         <ChevronDown
           className={`h-3.5 w-3.5 text-slate-500 dark:text-slate-400 transition-transform ${
             isOpen ? "rotate-180" : ""
@@ -113,7 +121,9 @@ export function CitySelector({
       {isOpen && (
         <div
           id="metal-city-options"
-          className="absolute top-full left-0 sm:left-auto sm:right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/90 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 z-50 overflow-hidden"
+          className={`absolute top-full ${
+            compact ? "right-0 w-72" : "left-0 sm:left-auto sm:right-0 w-full sm:w-80"
+          } mt-2 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/90 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 z-50 overflow-hidden`}
         >
           {/* Search Input */}
           <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
