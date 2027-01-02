@@ -9,13 +9,25 @@ interface IpoCompanyLogoProps {
   className?: string;
 }
 
+function originalLogo(src: string) {
+  try {
+    const proxy = new URL(src);
+    if (proxy.hostname !== 'www.chittorgarh.net' || proxy.pathname.replace(/\/$/, '') !== '/_next/image') return src;
+    const original = new URL(proxy.searchParams.get('url') || '', proxy.origin);
+    return original.origin === proxy.origin && original.pathname.startsWith('/images/ipo/') ? original.href : src;
+  } catch {
+    return src;
+  }
+}
+
 export function IpoCompanyLogo({
   src,
   name,
   size = 'md',
   className = '',
 }: IpoCompanyLogoProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const logo = src ? originalLogo(src) : undefined;
 
   const sizeClasses = {
     sm: 'w-7 h-7 text-[10px] rounded-lg',
@@ -26,20 +38,20 @@ export function IpoCompanyLogo({
 
   const initials = (name || 'IP').slice(0, 2).toUpperCase();
 
-  if (src && !hasError) {
+  if (logo && logo !== failedUrl) {
     return (
       <div
         className={`relative ${sizeClasses} shrink-0 overflow-hidden flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-0.5 shadow-2xs transition-all ${className}`}
       >
         <img
-          src={src}
+          src={logo}
           alt={name}
           width={size === 'sm' ? 28 : size === 'md' ? 32 : size === 'lg' ? 48 : 64}
           height={size === 'sm' ? 28 : size === 'md' ? 32 : size === 'lg' ? 48 : 64}
           loading="lazy"
           decoding="async"
           className="w-full h-full object-contain"
-          onError={() => setHasError(true)}
+          onError={() => setFailedUrl(logo)}
         />
       </div>
     );

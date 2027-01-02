@@ -9,12 +9,15 @@ export const STOCK_FAQS: FaqItem[] = [
 ];
 
 export const IPO_FAQS: FaqItem[] = [
-  { question: 'Is investing in an IPO halal or permissible in Islam?', answer: 'Applying for an IPO is permissible (Halal) if the issuing company’s core business activity is permissible (free from interest banking, gambling, liquor, etc.) and its balance sheet leverage (debt-to-market-cap) complies with AAOIFI Shariah thresholds. WeeStox provides an automated Shariah screening audit for upcoming and active Indian IPOs.' },
-  { question: 'What is IPO Grey Market Premium (GMP) and how is it calculated?', answer: 'Grey Market Premium (GMP) is the unofficial price premium at which IPO shares and applications are traded among dealers prior to official stock exchange listing. For example, if an IPO price band is ₹100 and the GMP is ₹25, the indicative listing price is estimated at ₹125 (a 25% expected premium).' },
-  { question: 'Does a high IPO GMP guarantee listing day profits?', answer: 'No. While a high GMP indicates strong retail and broker sentiment, grey market rates fluctuate rapidly and do not legally guarantee exchange listing prices or liquidity. Investors must always evaluate company fundamentals, valuation, promoter background, and market conditions.' },
-  { question: 'How do I check my IPO allotment status online on Link Intime, KFintech, or Bigshare?', answer: 'Once an IPO basis of allotment is finalized, visit the designated registrar portal (such as Link Intime, KFin Technologies, or Bigshare Services) or check directly on the BSE/NSE IPO allotment portals. You will need your PAN number, Application Number, or Demat DP Client ID to view your allocated shares.' },
-  { question: 'What is the difference between Mainboard IPO and SME IPO?', answer: 'Mainboard IPOs are launched by larger established companies on the primary NSE/BSE boards with a minimum application value around ₹14,000–₹15,000. SME (Small and Medium Enterprise) IPOs list on NSE Emerge or BSE SME, typically carry a higher minimum investment lot size (₹1,00,000 to ₹1,40,000), and involve higher risk and lower post-listing liquidity.' },
-  { question: 'What do QIB, NII, and Retail IPO subscription numbers mean?', answer: 'Subscription numbers represent demand. QIB (Qualified Institutional Buyers) indicates institutional demand like mutual funds and FIIs. NII / HNI represents high-net-worth bids above ₹2 Lakhs. Retail represents individual bids up to ₹2 Lakhs. A 10x subscription means bids were received for 10 times the shares reserved for that category.' },
+  { question: 'Which IPOs are open today in India?', answer: 'Select Open to see IPOs accepting bids. Choose Upcoming for the next opening dates. Use Mainboard or SME to narrow the list and check the closing date before applying.' },
+  { question: 'What is IPO GMP today and how is it calculated?', answer: 'Grey market premium (GMP) is an unofficial quote per share before listing. Divide the premium by the upper issue price and multiply by 100 to get the percentage. At ₹200 with a ₹30 premium, the GMP is 15% and the estimated listing price is ₹230.' },
+  { question: 'Does a high GMP guarantee listing gains?', answer: 'No. GMP can change before listing, and the stock can open below the issue price. The exchange determines the opening price through the listing process.' },
+  { question: 'How do I check IPO allotment status online?', answer: 'Open the IPO page and follow the registrar link once allotment is announced. Select the company and enter the identifier requested by the registrar, such as your PAN, application number or demat account details.' },
+  { question: 'When will my IPO money be unblocked if I get no allotment?', answer: 'With ASBA or a UPI mandate, the bank blocks the application amount in your account. After allotment, it debits only the cost of shares allocated and releases the balance. Check the refund date on the IPO schedule and contact your bank if the block remains.' },
+  { question: 'How much money do I need to apply for an IPO?', answer: 'Multiply the upper price by the shares per lot and the minimum number of lots. For example, 75 shares at ₹200 cost ₹15,000 for one lot. Check the offer document for the minimum in your category.' },
+  { question: 'What is the difference between a Mainboard and an SME IPO?', answer: 'SME IPOs list on dedicated platforms such as NSE Emerge or BSE SME. Under the revised SME bidding rules, individual investors apply for two lots worth more than ₹2 lakh. Mainboard retail bids are capped at ₹2 lakh. Check each offer for its lot size and eligibility.' },
+  { question: 'What does 10× IPO subscription mean?', answer: 'Bids cover ten times the shares offered. Check the category separately for qualified institutional buyers (QIB), non-institutional investors (NII) and retail investors where applicable. The multiple alone cannot tell you your allotment probability.' },
+  { question: 'How can I check whether an IPO is halal?', answer: 'Use the Halal filter and open the Shariah screening card to review the business activity, financial ratios and screening notes. If screening is pending, the company has no confirmed verdict on WeeStox.' },
 ];
 
 export const ZAKAT_FAQS: FaqItem[] = [
@@ -67,6 +70,9 @@ export interface IpoFaqSourceData {
   lot_size?: number | null;
   min_investment?: number | null;
   listing_date?: string | null;
+  open_date?: string | null;
+  close_date?: string | null;
+  allotment_date?: string | null;
   gmp_value?: number | null;
   gmp_percentage?: number | null;
   registrar_name?: string | null;
@@ -78,21 +84,24 @@ export interface IpoFaqSourceData {
 
 export function ipoCompanyFaqs(data: IpoFaqSourceData): FaqItem[] {
   const name = data.company_name;
-  const isHalal = data.is_halal === true || data.halal_status === 'HALAL';
+  const isHalal = data.is_halal === true || data.halal_status?.toLowerCase() === 'halal';
   const gmpVal = data.gmp_value != null ? `₹${data.gmp_value}` : null;
   const gmpPct = data.gmp_percentage != null ? `${Number(data.gmp_percentage).toFixed(1)}%` : null;
   const upperPrice = data.price_band_upper || data.price_band_lower;
   const lotSize = data.lot_size;
-  const minInv = data.min_investment || (lotSize && upperPrice ? lotSize * upperPrice : null);
+  const minInv = data.min_investment;
+  const date = (value: string) => {
+    const parsed = new Date(value);
+    return Number.isFinite(parsed.getTime()) ? parsed.toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }) : value;
+  };
 
   const faqs: FaqItem[] = [
     {
       question: `Is ${name} IPO halal or Shariah compliant?`,
-      answer: `${name} IPO is evaluated under AAOIFI Shariah Standard 21. ${
-        isHalal
-          ? `${name} passes core business activity screening and financial debt/liquidity thresholds, qualifying as Shariah compliant.`
-          : `${name} is currently designated as ${data.halal_status || 'under continuous review'} based on revenue activity or debt leverage thresholds.`
-      } Review the detailed Shariah audit breakdown above for debt-to-market-cap ratios and purification notes before applying.`,
+      answer: isHalal ? `WeeStox screens ${name} as halal. See the screening card for the business activity and financial ratios.`
+        : data.halal_status === 'not_halal' ? 'WeeStox classifies this IPO as non-halal.'
+        : data.halal_status === 'doubtful' ? 'The screening result is doubtful. Review the reasons in the screening card.'
+        : 'A screening verdict is unavailable.',
     },
     {
       question: `What is ${name} IPO GMP today and expected listing gain?`,
@@ -102,13 +111,11 @@ export function ipoCompanyFaqs(data: IpoFaqSourceData): FaqItem[] {
               ? `At the upper price band of ₹${upperPrice}, the estimated listing price is approximately ₹${upperPrice + (data.gmp_value || 0)}.`
               : ''
           } Grey market premiums reflect dealer sentiment and are subject to market volatility prior to exchange listing.`
-        : `Live Grey Market Premium (GMP) quotes for ${name} IPO are being tracked in real time. Refer to the daily GMP trend table above for historical updates and premium direction.`,
+        : 'No GMP quote is available for this IPO.',
     },
     {
       question: `How do I check ${name} IPO allotment status online?`,
-      answer: `You can check ${name} IPO allotment status online through the official registrar portal${
-        data.registrar_name ? ` (${data.registrar_name})` : ''
-      }${data.registrar_website ? ` at ${data.registrar_website}` : ''} or on the official BSE and NSE IPO allotment verification pages using your PAN number, IPO Application Number, or Demat DP Client ID.`,
+      answer: `After allotment, use the official registrar portal${data.registrar_name ? ` for ${data.registrar_name}` : ''}. Select the IPO and enter the requested PAN, application number or demat details.`,
     },
     {
       question: `What is the issue price band, lot size, and minimum investment for ${name} IPO?`,
@@ -116,23 +123,36 @@ export function ipoCompanyFaqs(data: IpoFaqSourceData): FaqItem[] {
         data.price_band_lower && data.price_band_upper
           ? `₹${data.price_band_lower} to ₹${data.price_band_upper} per share`
           : upperPrice ? `₹${upperPrice} per share` : 'stated in RHP prospectus'
-      }. The retail lot size is ${lotSize ? `${lotSize} shares` : '1 lot'}${
-        minInv ? `, requiring a minimum retail application investment of ₹${minInv.toLocaleString('en-IN')}` : ''
+      }. The lot size is ${lotSize ? `${lotSize} shares` : 'unavailable'}${
+        minInv ? `, requiring a minimum application amount of ₹${minInv.toLocaleString('en-IN')}` : ''
       }.`,
     },
   ];
 
+  if (data.open_date && data.close_date) {
+    faqs.push({
+      question: `When does ${name} IPO open and close?`,
+      answer: `The bidding window runs from ${date(data.open_date)} to ${date(data.close_date)}.`,
+    });
+  }
+  if (data.allotment_date) {
+    faqs.push({
+      question: `What is the allotment date for ${name} IPO?`,
+      answer: `The scheduled allotment date is ${date(data.allotment_date)}. Check the registrar for the final result.`,
+    });
+  }
+
   if (data.subscription_times != null && data.subscription_times > 0) {
     faqs.push({
       question: `What is the total subscription demand for ${name} IPO?`,
-      answer: `${name} IPO has received total bids of ${Number(data.subscription_times).toFixed(2)}x across Qualified Institutional Buyers (QIB), Non-Institutional Investors (NII/HNI), and Retail categories. Check the live subscription meter above for real-time category updates.`,
+      answer: `${name} IPO has received total bids of ${Number(data.subscription_times).toFixed(2)}x overall. See the subscription card for category figures.`,
     });
   }
 
   if (data.listing_date) {
     faqs.push({
-      question: `When is ${name} IPO listing date on NSE and BSE?`,
-      answer: `The tentative listing date for ${name} IPO on the stock exchange is ${data.listing_date}. Allocated shares are credited to successful applicants' demat accounts prior to market opening.`,
+      question: `When is the ${name} IPO listing date?`,
+      answer: `The tentative listing date for ${name} IPO on the stock exchange is ${date(data.listing_date)}.`,
     });
   }
 

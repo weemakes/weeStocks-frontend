@@ -3,8 +3,6 @@ import type {
   IPODetailV2Response,
   IPOGmpHistoryResponse,
   IPOQueryParams,
-  IPOV2Summary,
-  IPOFilterCountsMatrix,
 } from '../types';
 
 export class IPOApiError extends Error {
@@ -27,6 +25,7 @@ export async function getIPOList(params: IPOQueryParams = {}): Promise<IPOV2List
   if (params.sort) queryParams.append('sort', params.sort);
   if (params.snapshot_date) queryParams.append('snapshot_date', params.snapshot_date);
   if (params.halal) queryParams.append('halal', params.halal);
+  if (params.active_gmp) queryParams.append('active_gmp', params.active_gmp);
   if (params.page) queryParams.append('page', params.page.toString());
   if (params.limit) queryParams.append('limit', params.limit.toString());
 
@@ -149,172 +148,4 @@ export async function enrichIPODetail(idOrSlug: string | number): Promise<{ stat
     throw new Error(`Failed to deep enrich IPO ${idOrSlug}: ${response.status}`);
   }
   return response.json();
-}
-
-/**
- * Fetch and construct the cross-filter counts matrix.
- * Allows status tabs (All, Open, Upcoming, Closed, Listed) to update dynamically when Mainboard/SME is selected,
- * and allows category tabs (All, Mainboard, SME) to reflect current status or feature selections.
- */
-export async function getIPOCountsMatrix(
-  baseSummary?: IPOV2Summary,
-  options: { halal?: string } = {}
-): Promise<IPOFilterCountsMatrix> {
-  const isHalal = options.halal === 'true';
-
-  try {
-    if (isHalal) {
-      // Query totals for halal universe concurrently
-      const [
-        allTotalRes,
-        allOpenRes,
-        allUpcomingRes,
-        allClosedRes,
-        allListedRes,
-        mbTotalRes,
-        mbOpenRes,
-        mbUpcomingRes,
-        mbClosedRes,
-        mbListedRes,
-      ] = await Promise.all([
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&status=open&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&status=upcoming&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&status=closed&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&status=listed&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&category=mainboard&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&category=mainboard&status=open&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&category=mainboard&status=upcoming&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&category=mainboard&status=closed&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/v2/ipos?halal=true&category=mainboard&status=listed&limit=1`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-      ]);
-
-      const allTotal = allTotalRes?.data?.total ?? 0;
-      const allOpen = allOpenRes?.data?.total ?? 0;
-      const allUpcoming = allUpcomingRes?.data?.total ?? 0;
-      const allClosed = allClosedRes?.data?.total ?? 0;
-      const allListed = allListedRes?.data?.total ?? 0;
-
-      const mbTotal = mbTotalRes?.data?.total ?? 0;
-      const mbOpen = mbOpenRes?.data?.total ?? 0;
-      const mbUpcoming = mbUpcomingRes?.data?.total ?? 0;
-      const mbClosed = mbClosedRes?.data?.total ?? 0;
-      const mbListed = mbListedRes?.data?.total ?? 0;
-
-      const matrix: IPOFilterCountsMatrix = {
-        all: {
-          total: allTotal,
-          open: allOpen,
-          upcoming: allUpcoming,
-          closed: allClosed,
-          listed: allListed,
-        },
-        mainboard: {
-          total: mbTotal,
-          open: mbOpen,
-          upcoming: mbUpcoming,
-          closed: mbClosed,
-          listed: mbListed,
-        },
-        sme: {
-          total: Math.max(0, allTotal - mbTotal),
-          open: Math.max(0, allOpen - mbOpen),
-          upcoming: Math.max(0, allUpcoming - mbUpcoming),
-          closed: Math.max(0, allClosed - mbClosed),
-          listed: Math.max(0, allListed - mbListed),
-        },
-      };
-
-      return matrix;
-    }
-
-    // Default (non-halal):
-    let sum = baseSummary;
-    if (!sum) {
-      const summaryRes = await fetch(`${API_BASE_URL}/v2/ipos?limit=1`, { cache: 'no-store' })
-        .then((r) => r.json())
-        .catch(() => null);
-      sum = summaryRes?.data?.summary;
-    }
-
-    const total = sum?.total ?? 164;
-    const open = sum?.open ?? 6;
-    const upcoming = sum?.upcoming ?? 8;
-    const closed = sum?.closed ?? 2;
-    const listed = sum?.listed ?? 148;
-    const mbTotal = sum?.mainboard ?? 72;
-    const smeTotal = sum?.sme ?? 92;
-
-    // Concurrently fetch the 4 Mainboard status counts
-    const [mbOpenRes, mbUpcomingRes, mbClosedRes, mbListedRes] = await Promise.all([
-      fetch(`${API_BASE_URL}/v2/ipos?category=mainboard&status=open&limit=1`, { cache: 'no-store' })
-        .then((r) => r.json())
-        .catch(() => null),
-      fetch(`${API_BASE_URL}/v2/ipos?category=mainboard&status=upcoming&limit=1`, { cache: 'no-store' })
-        .then((r) => r.json())
-        .catch(() => null),
-      fetch(`${API_BASE_URL}/v2/ipos?category=mainboard&status=closed&limit=1`, { cache: 'no-store' })
-        .then((r) => r.json())
-        .catch(() => null),
-      fetch(`${API_BASE_URL}/v2/ipos?category=mainboard&status=listed&limit=1`, { cache: 'no-store' })
-        .then((r) => r.json())
-        .catch(() => null),
-    ]);
-
-    const mbOpen = mbOpenRes?.data?.total ?? 3;
-    const mbUpcoming = mbUpcomingRes?.data?.total ?? 2;
-    const mbClosed = mbClosedRes?.data?.total ?? 1;
-    const mbListed = mbListedRes?.data?.total ?? 66;
-
-    const matrix: IPOFilterCountsMatrix = {
-      all: {
-        total,
-        open,
-        upcoming,
-        closed,
-        listed,
-      },
-      mainboard: {
-        total: mbTotal,
-        open: mbOpen,
-        upcoming: mbUpcoming,
-        closed: mbClosed,
-        listed: mbListed,
-      },
-      sme: {
-        total: smeTotal,
-        open: Math.max(0, open - mbOpen),
-        upcoming: Math.max(0, upcoming - mbUpcoming),
-        closed: Math.max(0, closed - mbClosed),
-        listed: Math.max(0, listed - mbListed),
-      },
-    };
-
-    return matrix;
-  } catch (err) {
-    console.error('Failed to generate IPO filter counts matrix:', err);
-    return {
-      all: {
-        total: baseSummary?.total ?? 164,
-        open: baseSummary?.open ?? 6,
-        upcoming: baseSummary?.upcoming ?? 8,
-        closed: baseSummary?.closed ?? 2,
-        listed: baseSummary?.listed ?? 148,
-      },
-      mainboard: {
-        total: baseSummary?.mainboard ?? 72,
-        open: 3,
-        upcoming: 2,
-        closed: 1,
-        listed: 66,
-      },
-      sme: {
-        total: baseSummary?.sme ?? 92,
-        open: 3,
-        upcoming: 6,
-        closed: 1,
-        listed: 82,
-      },
-    };
-  }
 }
